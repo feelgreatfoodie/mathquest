@@ -43,9 +43,9 @@ export async function readingProbe({ db, visit, p = makeProbe(), picture = makeP
   const countOf = async () => Number((await db.doc('meta/parentCount').get()).data()?.count ?? 0);
   const kidJson = async () => canonicalJson((await db.doc(kidPath).get()).data());
   const countBefore = await countOf();
-  let made = { createdCount: false };
+  const made = { createdCount: false, countAdded: false };
   try {
-    made = await create(db, readingDocs(p, picture));
+    await create(db, readingDocs(p, picture), made);
     const before = await kidJson();
     log('seeded throwaway parent, family, kid and picture PIN');
 

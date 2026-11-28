@@ -112,6 +112,19 @@ describe('reading-live-probe pieces (no network)', () => {
     expect(dead.docs.get('meta/parentCount')).toEqual({ count: 3 });
   });
 
+  it('does not decrement parentCount when create fails before its +1 commits', async () => {
+    const db = fakeDb({ 'meta/parentCount': { count: 3 } });
+    db.runTransaction = async () => {
+      throw new Error('transaction aborted');
+    };
+    const r = await run(db);
+    // The cleanup's own transaction would fail the same way, so also check no write reached the count.
+    expect(r.ok).toBe(false);
+    expect(db.touched).not.toContain('meta/parentCount');
+    expect(r.problems.join()).not.toContain('cleanup failed');
+    expect(db.docs.get('meta/parentCount')).toEqual({ count: 3 });
+  });
+
   it('uses a random throwaway identity by default', () => {
     expect(makeProbe().familyUid).toMatch(/^probe-/);
   });
