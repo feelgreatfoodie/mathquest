@@ -1,0 +1,99 @@
+/* Comic style from the approved mockups: yellow halftone paper, black ink outlines, hard shadows, Bangers and Andika. */
+@font-face { font-family: Bangers; src: url('/fonts/bangers-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Andika; src: url('/fonts/andika-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Andika; src: url('/fonts/andika-latin-700-normal.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+
+:root { --ink: #111; --paper: #fff; --sun: #ffd23f; --red: #e63946; --sky: #4cc9f0; --shadow: 5px 5px 0 var(--ink); }
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body {
+  background-color: var(--sun);
+  background-image: radial-gradient(rgba(17, 17, 17, 0.16) 1.6px, transparent 1.7px);
+  background-size: 14px 14px;
+  color: var(--ink);
+  font-family: Andika, system-ui, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+h1, h2, p, ol { margin: 0; padding: 0; }
+button, input { font: inherit; color: inherit; }
+
+.screen { height: 100dvh; padding: calc(20px + env(safe-area-inset-top)) 28px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 18px; min-height: 0; }
+.screen.center { align-items: center; justify-content: center; text-align: center; }
+.panel { background: var(--paper); border: 4px solid var(--ink); box-shadow: var(--shadow); padding: 14px 20px; }
+.logo, .zzz, .zzz-big, h1, h2, .gems, .slot-num, .button { font-family: Bangers, Impact, sans-serif; font-weight: 400; letter-spacing: 1.5px; }
+.logo { font-size: 60px; line-height: 1; text-transform: uppercase; color: var(--paper); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 5px 5px 0 var(--ink); }
+
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 64px; min-width: 64px; padding: 0 28px; font-size: 30px; background: var(--paper); border: 4px solid var(--ink); border-radius: 40px; box-shadow: var(--shadow); cursor: pointer; }
+.button.red { background: var(--red); color: var(--paper); }
+.button.round { width: 96px; height: 96px; padding: 0; border-radius: 50%; }
+.button:disabled { opacity: 0.5; }
+.button:active:enabled { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink); }
+.error { background: var(--paper); border: 3px solid var(--red); border-radius: 14px; padding: 6px 16px; font-weight: 700; max-width: 520px; }
+
+/* Sign-in */
+.max-signin { width: 200px; height: 230px; flex-shrink: 1; min-height: 0; }
+.tile-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
+.tile { width: 130px; height: 130px; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+.name-form { display: flex; flex-direction: column; gap: 10px; font-size: 24px; font-weight: 700; }
+.name-row { display: flex; gap: 16px; }
+.name-row input { width: 300px; min-height: 64px; font-size: 28px; padding: 0 14px; border: 4px solid var(--ink); border-radius: 12px; -webkit-user-select: text; user-select: text; }
+
+/* The shared picture pad, restyled. Its buttons keep the sizes the component sets (120 px). */
+.pad-panel { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 32px; }
+.picture-pad { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.picture-slots { display: flex; gap: 12px; }
+.picture-slot { display: inline-flex; align-items: center; justify-content: center; background: #fff7e0; border: 4px dashed var(--ink); border-radius: 18px; }
+.picture-slot.is-on { border-style: solid; background: var(--sky); }
+.picture-grid { display: grid; grid-template-columns: repeat(3, auto); gap: 14px; }
+.picture-key { display: inline-flex; align-items: center; justify-content: center; padding: 0; background: var(--paper); border: 4px solid var(--ink); border-radius: 24px; box-shadow: var(--shadow); cursor: pointer; }
+.picture-key:active:enabled { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink); }
+.picture-key:disabled { opacity: 0.5; }
+.picture-actions { display: flex; gap: 18px; }
+.key-glyph { width: 0.875em; height: 0.875em; }
+.shake { animation: shake 0.4s; }
+@keyframes shake { 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+
+/* Locked */
+.zzz-big { font-size: 72px; color: var(--paper); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
+.max-locked { width: 300px; height: 345px; }
+.locked-line { font-size: 46px; max-width: 700px; }
+
+/* Rack */
+.rack-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.gems { display: flex; align-items: center; gap: 10px; border-radius: 40px; padding: 6px 24px 6px 16px; font-size: 40px; line-height: 1; }
+.rack-body { flex: 1; min-height: 0; display: flex; gap: 24px; }
+.team { width: 240px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 10px; min-height: 0; }
+.max-rack { width: 190px; height: 220px; flex-shrink: 1; min-height: 0; }
+.hero-panel { width: 128px; height: 128px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: #d9dee5; border: 4px solid var(--ink); border-radius: 14px; }
+.team-name { font-weight: 700; font-size: 20px; text-align: center; overflow-wrap: anywhere; }
+.slots { flex: 1; min-width: 0; min-height: 0; list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.slot { position: relative; display: flex; align-items: center; justify-content: center; background: var(--paper); border: 4px solid var(--ink); box-shadow: var(--shadow); min-height: 0; }
+.slot-num { position: absolute; top: 8px; left: 10px; background: var(--ink); color: var(--paper); font-size: 20px; padding: 1px 8px; }
+.zzz { border: 3px solid var(--ink); border-radius: 24px; padding: 4px 14px; font-size: 30px; color: #5b6b7a; }
+.rack-foot { display: flex; justify-content: flex-end; }
+.grownups { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; background: var(--paper); border: 2px solid var(--ink); border-radius: 24px; font-size: 15px; cursor: pointer; touch-action: none; }
+.grownups.is-holding { background: linear-gradient(var(--sky), var(--sky)) left / 100% 100% no-repeat var(--paper); animation: hold 2s linear; }
+@keyframes hold { from { background-size: 0 100%; } to { background-size: 100% 100%; } }
+.veil { position: fixed; inset: 0; background: rgba(17, 17, 17, 0.55); display: flex; align-items: center; justify-content: center; }
+.soon { display: flex; flex-direction: column; align-items: center; gap: 18px; min-width: 360px; font-size: 24px; }
+.soon h2 { font-size: 40px; }
+
+@media (orientation: portrait) {
+  .rack-body { flex-direction: column; }
+  .team { width: auto; height: 190px; flex-direction: row; justify-content: center; gap: 40px; }
+  .max-rack { width: 140px; height: 160px; }
+  .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); }
+  .logo { font-size: 52px; }
+}
+
+/* Held wide, the pad sits grid left, slots and buttons right, so it fits under 820 px of height. */
+@media (orientation: landscape) {
+  .picture-pad { display: grid; grid-template-columns: auto auto; grid-template-areas: 'grid slots' 'grid actions'; justify-items: center; align-items: center; column-gap: 32px; }
+  .picture-grid { grid-area: grid; }
+  .picture-slots { grid-area: slots; }
+  .picture-actions { grid-area: actions; }
+  .max-signin { width: 170px; height: 196px; }
+}

@@ -81,6 +81,6 @@ const config = {
   build: { chunkSizeWarningLimit: 1100 },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'functions/test/clientip.test.ts'],
+    include: ['src/**/*.test.ts', 'reading/src/**/*.test.ts', 'scripts/**/*.test.ts', 'functions/test/clientip.test.ts'],
   },
 };
