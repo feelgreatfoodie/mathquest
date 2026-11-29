@@ -1,0 +1,128 @@
+{
+ "id": "01-rex-can-hop",
+ "title": "Rex Can Hop",
+ "stage": 0,
+ "cover": {
+  "art": "01-rex-can-hop-p4.svg",
+  "villainLine": "Dr. Snooze says: no hop for you today!"
+ },
+ "pages": [
+  {
+   "art": "01-rex-can-hop-p1.svg",
+   "tokens": [
+    {
+     "text": "I"
+    },
+    {
+     "text": "am"
+    },
+    {
+     "text": "Rex."
+    }
+   ]
+  },
+  {
+   "art": "01-rex-can-hop-p2.svg",
+   "tokens": [
+    {
+     "text": "Rex"
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "big."
+    }
+   ]
+  },
+  {
+   "art": "01-rex-can-hop-p3.svg",
+   "tokens": [
+    {
+     "text": "Rex"
+    },
+    {
+     "text": "can"
+    },
+    {
+     "text": "run.",
+     "wordId": "w-run",
+     "pausable": true,
+     "distractors": [
+      "w-hop",
+      "w-nap"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "01-rex-can-hop-p4.svg",
+   "tokens": [
+    {
+     "text": "Rex"
+    },
+    {
+     "text": "can"
+    },
+    {
+     "text": "hop.",
+     "wordId": "w-hop",
+     "pausable": true,
+     "distractors": [
+      "w-run",
+      "w-kick"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "01-rex-can-hop-p5.svg",
+   "tokens": [
+    {
+     "text": "Rex"
+    },
+    {
+     "text": "sat"
+    },
+    {
+     "text": "on"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "log.",
+     "wordId": "w-log",
+     "pausable": true,
+     "distractors": [
+      "w-box",
+      "w-bus"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "01-rex-can-hop-p6.svg",
+   "tokens": [
+    {
+     "text": "Rex"
+    },
+    {
+     "text": "had"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "nap.",
+     "wordId": "w-nap",
+     "pausable": true,
+     "distractors": [
+      "w-hug",
+      "w-hat"
+     ]
+    }
+   ]
+  }
+ ]
+}

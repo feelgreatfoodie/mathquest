@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, increment, runTransaction, serverTimestamp, setDoc, type Firestore } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, getDocsFromServer, increment, runTransaction, serverTimestamp, setDoc, type Firestore } from 'firebase/firestore';
 import type { ReadingCard } from '../engine/cards';
 import { DEFAULT_CAPS } from '../engine/constants';
 import { dayKey } from '../engine/dayKey';
@@ -18,12 +18,23 @@ export interface ReadingRepo {
   saveCard(kidId: string, card: ReadingCard): Promise<void>;
   /** Writes the session doc with all its events so far (it only ever grows). */
   appendEvents(kidId: string, session: ReadingSession): Promise<void>;
+  /** The cards, from the server when it answers (so a second device's counters are seen), else from the cache. */
   loadCards(kidId: string): Promise<ReadingCards>;
+  /**
+   * Rewrites one card from what the server holds (null when it has none), in one step, and returns what was written.
+   * `change` may run more than once. Throws when the server cannot be read or refuses the write.
+   */
+  updateCard(kidId: string, wordId: string, change: (server: ReadingCard | null) => ReadingCard): Promise<ReadingCard>;
+  loadSessions(kidId: string): Promise<ReadingSession[]>;
   loadState(kidId: string): Promise<ReadingState>;
   loadSettings(kidId: string): Promise<Caps>;
 }
 
 const stateOf = (data: Partial<StoredState> | undefined): StoredState => ({ ...EMPTY_STATE, ...data });
+const cardOf = (data: object): ReadingCard => {
+  const { updatedAt: _stamp, ...card } = data as ReadingCard & { updatedAt?: unknown };
+  return card;
+};
 const capsOf = (data: Partial<Caps> | undefined): Caps => ({ fullRate: data?.fullRate ?? DEFAULT_CAPS.fullRate, halfRate: data?.halfRate ?? DEFAULT_CAPS.halfRate });
 
 export class FirestoreReadingRepo implements ReadingRepo {
@@ -62,11 +73,25 @@ export class FirestoreReadingRepo implements ReadingRepo {
   }
 
   async loadCards(kidId: string): Promise<ReadingCards> {
-    const snap = await getDocs(collection(this.kid(kidId), 'readingCards'));
-    return Object.fromEntries(snap.docs.map((d) => {
-      const { updatedAt: _stamp, ...card } = d.data();
-      return [d.id, card as ReadingCard];
-    }));
+    const cards = collection(this.kid(kidId), 'readingCards');
+    const snap = await getDocsFromServer(cards).catch(() => getDocs(cards));
+    return Object.fromEntries(snap.docs.map((d) => [d.id, cardOf(d.data())]));
+  }
+
+  // A transaction read: getDocFromServer would lay this device's queued writes over the server's card.
+  async updateCard(kidId: string, wordId: string, change: (server: ReadingCard | null) => ReadingCard): Promise<ReadingCard> {
+    const ref = doc(this.kid(kidId), 'readingCards', wordId);
+    return runTransaction(this.db, async (tx) => {
+      const snap = await tx.get(ref);
+      const card = change(snap.exists() ? cardOf(snap.data()) : null);
+      tx.set(ref, { ...card, updatedAt: serverTimestamp() });
+      return card;
+    });
+  }
+
+  async loadSessions(kidId: string): Promise<ReadingSession[]> {
+    const snap = await getDocs(collection(this.kid(kidId), 'readingSessions'));
+    return snap.docs.map((d) => d.data() as ReadingSession);
   }
 
   async loadState(kidId: string): Promise<ReadingState> {
@@ -111,6 +136,8 @@ export class LocalReadingRepo implements ReadingRepo {
   }
 
   async award(kidId: string, award: Award): Promise<number> {
+    // Local mode's offline: the browser's own flag, so a test can cut the connection.
+    if (globalThis.navigator?.onLine === false) throw Object.assign(new Error('offline'), { code: 'unavailable' });
     const paid = pay(stateOf(this.read<StoredState | undefined>(kidId, 'state', undefined)), award, await this.loadSettings(kidId), dayKey(this.now()));
     if (!paid) return 0;
     this.write(kidId, 'gems', this.gems(kidId) + paid.gems);
@@ -128,6 +155,18 @@ export class LocalReadingRepo implements ReadingRepo {
 
   async loadCards(kidId: string): Promise<ReadingCards> {
     return this.read<ReadingCards>(kidId, 'cards', {});
+  }
+
+  async updateCard(kidId: string, wordId: string, change: (server: ReadingCard | null) => ReadingCard): Promise<ReadingCard> {
+    const card = change((await this.loadCards(kidId))[wordId] ?? null);
+    await this.saveCard(kidId, card);
+    return card;
+  }
+
+  async loadSessions(kidId: string): Promise<ReadingSession[]> {
+    const prefix = this.key(kidId, 'session:');
+    const keys = Array.from({ length: this.storage.length }, (_, i) => this.storage.key(i)!).filter((k) => k.startsWith(prefix));
+    return keys.map((k) => JSON.parse(this.storage.getItem(k)!) as ReadingSession);
   }
 
   async loadState(kidId: string): Promise<ReadingState> {

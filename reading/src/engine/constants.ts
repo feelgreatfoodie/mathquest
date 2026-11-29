@@ -2,13 +2,15 @@
 // number is one line.
 
 /** How long the narrator waits at each ladder step before saying the word, in ms. */
-export const STEP_WAITS_MS = [0, 1000, 2000, 3000, 4000] as const;
+export const STEP_WAITS_MS = [0, 2000, 3000, 4000, 5000] as const;
 export type LadderStep = 0 | 1 | 2 | 3 | 4;
 export const TOP_STEP: LadderStep = 4;
 /** After the narrator says the word, how long before it taps for the child. */
 export const HELP_WAIT_MS = 8000;
 /** Sessions with only first-try pauses at one step before a word moves up. */
 export const CLEAN_SESSIONS_PER_STEP = 2;
+/** The steps at which a right first tap after the narrator's line is as clean as a first try (ladder R4). */
+export const HELPED_TAP_STEPS: readonly number[] = [1, 2, 3];
 /** Different days with a first try at the top step before a word is learned. */
 export const LEARNED_DAYS = 2;
 export const FIRST_TRY_DAYS_KEPT = 5;
@@ -24,7 +26,7 @@ export const NEW_WORDS_PER_BOOK = 1;
 export const LEARNED_PER_LEARNING = 4;
 /**
  * The learning pauses a book gets even when it holds fewer than 4 learned words. This sets how fast new words are learned
- * once 4 are (the climb simulation: 180 sessions at 1 book a session, 58 at 3).
+ * once 4 are (climb.sim.test.ts pins the session counts).
  */
 export const LEARNING_PAUSES_PER_BOOK = 1;
 

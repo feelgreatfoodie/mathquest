@@ -8,8 +8,6 @@ import { ALL_WORDS, simulate } from './simulate';
 // deadlocks, and pins today's session count so a change to it is seen. On the literal PDR 4.5 rule a word climbs to step 1
 // and is never paused again.
 const LONG = 300;
-/** The session at which every word is learned; 0 when some word still is not after `LONG`. */
-const sessionsToLearnAll = (booksPerSession: number) => simulate(LONG, null, booksPerSession).learned.indexOf(ALL_WORDS.length) + 1;
 
 /**
  * PDR 4.5 read literally, kept here to show what the plan's D7 rule is for: a learning pause needs 4 learned pauses before
@@ -51,20 +49,17 @@ describe('the climb', () => {
     expect({ learned: r.learned.at(-1), steps: r.steps }).toEqual({ learned: ALL_WORDS.length, steps: Object.fromEntries(ALL_WORDS.map((w) => [w, 4])) });
   });
 
-  it('takes 180 sessions of 1 book to learn all the stand-in words (a regression value)', () => {
-    expect([ALL_WORDS.length, sessionsToLearnAll(1)]).toEqual([17, 180]);
+  it('reaches 4, 9 and all 17 stand-in words at pinned sessions, 1 book a session (regression values, ladder R3+R4)', () => {
+    const marks = (tapMs: number | null) => [4, 9, ALL_WORDS.length].map((n) => simulate(LONG, tapMs, 1).learned.findIndex((x) => x >= n) + 1);
+    expect(ALL_WORDS.length).toBe(17);
+    expect({ stepTime: marks(null), at800: marks(800), at2500: marks(2500), at4500: marks(4500) }).toEqual({
+      stepTime: [29, 47, 180], at800: [29, 47, 180], at2500: [29, 46, 180], at4500: [29, 70, 180],
+    });
   });
 
   it('reports the sessions it takes at 1, 2 and 3 books a session', () => {
-    for (const books of [1, 2, 3]) console.log(`in-time reader, ${books} book(s) a session: all ${ALL_WORDS.length} words learned at session ${sessionsToLearnAll(books)}`);
-  });
-
-  it('reports a 2.5 second tapper at 1, 2 and 3 books (a report for TENSOR, not a pass or fail)', () => {
-    for (const books of [1, 2, 3]) {
-      const r = simulate(LONG, 2500, books);
-      const steps = Object.values(r.steps);
-      console.log(`2.5 s tapper, ${books} book(s) a session, ${LONG} sessions: ${r.learned.at(-1)} words learned; steps reached ${Math.min(...steps)} to ${Math.max(...steps)}; ${r.pauses} pauses`);
-      expect(r.learned).toHaveLength(LONG);
+    for (const [who, tapMs] of [['in-time reader', null], ['2.5 s tapper', 2500], ['4.5 s tapper', 4500]] as const) {
+      for (const books of [1, 2, 3]) console.log(`${who}, ${books} book(s) a session: all ${ALL_WORDS.length} words learned at session ${simulate(LONG, tapMs, books).learned.indexOf(ALL_WORDS.length) + 1}`);
     }
   });
 });

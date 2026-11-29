@@ -1,0 +1,161 @@
+{
+ "id": "09-hop-kip-hop",
+ "title": "Hop, Kip, Hop!",
+ "stage": 0,
+ "cover": {
+  "art": "09-hop-kip-hop-p3.svg",
+  "villainLine": "Dr. Snooze says: sleep, words, sleep!"
+ },
+ "pages": [
+  {
+   "art": "09-hop-kip-hop-p1.svg",
+   "tokens": [
+    {
+     "text": "Kip"
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "fox.",
+     "wordId": "w-fox",
+     "pausable": true,
+     "distractors": [
+      "w-pup",
+      "w-cat"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "09-hop-kip-hop-p2.svg",
+   "tokens": [
+    {
+     "text": "Kip"
+    },
+    {
+     "text": "can"
+    },
+    {
+     "text": "hop",
+     "wordId": "w-hop",
+     "pausable": true,
+     "distractors": [
+      "w-nap",
+      "w-kick"
+     ]
+    },
+    {
+     "text": "on"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "box.",
+     "wordId": "w-box",
+     "pausable": true,
+     "distractors": [
+      "w-log",
+      "w-bus"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "09-hop-kip-hop-p3.svg",
+   "tokens": [
+    {
+     "text": "Kip"
+    },
+    {
+     "text": "got"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "red"
+    },
+    {
+     "text": "gem.",
+     "wordId": "w-gem",
+     "pausable": true,
+     "distractors": [
+      "w-hat",
+      "w-nut"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "09-hop-kip-hop-p4.svg",
+   "tokens": [
+    {
+     "text": "Yuk!"
+    },
+    {
+     "text": "A"
+    },
+    {
+     "text": "bad"
+    },
+    {
+     "text": "bat!",
+     "wordId": "w-bat",
+     "pausable": true,
+     "distractors": [
+      "w-cat",
+      "w-pig"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "09-hop-kip-hop-p5.svg",
+   "tokens": [
+    {
+     "text": "Hop,",
+     "wordId": "w-hop",
+     "pausable": true,
+     "distractors": [
+      "w-run",
+      "w-kick"
+     ]
+    },
+    {
+     "text": "Kip,"
+    },
+    {
+     "text": "hop!",
+     "wordId": "w-hop",
+     "pausable": true,
+     "distractors": [
+      "w-run",
+      "w-kick"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "09-hop-kip-hop-p6.svg",
+   "tokens": [
+    {
+     "text": "Kip"
+    },
+    {
+     "text": "got"
+    },
+    {
+     "text": "ten"
+    },
+    {
+     "text": "gems!"
+    }
+   ]
+  }
+ ]
+}

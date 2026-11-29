@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newCard, type Outcome, type ReadingCard } from './cards';
+import { STEP_WAITS_MS } from './constants';
 import { applyPause, type SessionMark } from './ladder';
 
 const at = (day: number) => new Date(2026, 0, day, 12).getTime();
@@ -39,6 +40,23 @@ describe('the ladder', () => {
     }
     const error = session(session(atStep(1), 1, 'firstTry'), 2, 'firstTry', { x: 'afterHelp' });
     expect([error.ladderStep, error.cleanSessionsAtStep]).toEqual([1, 0]);
+  });
+
+  it('counts a right first tap after the narrator’s line as clean at steps 1 to 3 only (R4)', () => {
+    const helped = (ladderStep: ReadingCard['ladderStep'], helpedFirstTap = true, unpromptedError = false) => {
+      let card = atStep(ladderStep);
+      for (const day of [1, 2]) card = applyPause(card, { outcome: 'afterHelp', unpromptedError, helpedFirstTap }, undefined, at(day)).card;
+      return [card.ladderStep, card.learned, card.stats.afterHelp] as const;
+    };
+    expect([helped(1), helped(2), helped(3)]).toEqual([[2, false, 2], [3, false, 2], [4, false, 2]]);
+    expect(helped(4)).toEqual([4, false, 2]);
+    expect(helped(0)).toEqual([0, false, 2]);
+    expect(helped(2, false)).toEqual([2, false, 2]);
+    expect(helped(2, true, true)[0]).toBe(0);
+  });
+
+  it('waits 0, 2, 3, 4 and 5 seconds at steps 0 to 4 (R3)', () => {
+    expect(STEP_WAITS_MS).toEqual([0, 2000, 3000, 4000, 5000]);
   });
 
   it('drops one step on an unprompted error and starts the count again, never below 0', () => {

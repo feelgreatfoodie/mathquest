@@ -108,3 +108,71 @@ button, input { font: inherit; color: inherit; }
 .key:active:enabled { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink); }
 .key:disabled { opacity: 0.5; }
 .pad-panel .btn-ghost { min-height: 56px; padding: 0 28px; font-family: Bangers, Impact, sans-serif; font-size: 26px; background: var(--paper); border: 3px solid var(--ink); border-radius: 30px; cursor: pointer; }
+
+/* Books (R1b-2) */
+.row { display: flex; gap: 22px; justify-content: center; align-items: center; flex-shrink: 0; }
+.button.round.small { width: 64px; height: 64px; }
+.mute { position: fixed; bottom: calc(8px + env(safe-area-inset-bottom)); left: calc(8px + env(safe-area-inset-left)); z-index: 2; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; background: var(--paper); border: 3px solid var(--ink); border-radius: 24px; cursor: pointer; }
+.wallet { display: flex; align-items: center; gap: 10px; }
+.waiting { background: var(--sky); border: 3px solid var(--ink); border-radius: 20px; padding: 2px 12px; font-weight: 700; }
+.art { width: 100%; height: 100%; min-height: 0; display: flex; }
+.art > svg { width: 100%; height: 100%; }
+.slot.has-book { padding: 0; }
+.book { position: absolute; inset: 0; padding: 34px 6px 6px; background: var(--sky); border: 0; cursor: pointer; display: flex; }
+.cover-art { display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100%; min-height: 0; }
+.cover-title { font-family: Bangers, Impact, sans-serif; font-size: 22px; line-height: 1.1; flex-shrink: 0; }
+.cover-art .art { flex: 1; background: var(--paper); }
+.saved { position: absolute; right: 4px; bottom: 6px; transform: rotate(-8deg); background: var(--red); color: var(--paper); border: 3px solid var(--ink); font-family: Bangers, Impact, sans-serif; font-size: 20px; padding: 1px 8px; }
+.screen.cover, .screen.page, .screen.pause { align-items: center; text-align: center; }
+.big-cover { flex: 1; min-height: 0; width: min(100%, 900px); background: var(--sky); display: flex; }
+.big-cover .cover-title { font-size: 64px; }
+.villain { font-size: 28px; font-weight: 700; }
+.page-art { flex: 0 1 60%; min-height: 0; width: min(100%, 1000px); display: flex; padding: 8px; }
+.story { font-size: 60px; line-height: 1.35; font-weight: 700; }
+.page .story { flex: 1; min-height: 0; width: 100%; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; column-gap: 0.3em; }
+.lit { background: var(--sun); box-shadow: 0 0 0 4px var(--sun); border-radius: 8px; }
+.word-slot { display: inline-block; border-bottom: 6px solid var(--ink); border-radius: 12px; padding: 0 10px; transform: scale(1.2); background: #fff176; box-shadow: 0 0 24px 8px #fff176; margin-left: 40px; animation: grow 0.5s ease-out; }
+@keyframes grow { from { transform: scale(1); box-shadow: 0 0 0 0 #fff176; } }
+.word-slot .lit { background: var(--sky); box-shadow: none; }
+.screen.pause > .wallet { position: fixed; top: calc(14px + env(safe-area-inset-top)); right: 28px; }
+.fly { position: fixed; left: 50%; top: 70%; z-index: 2; pointer-events: none; opacity: 0; animation: fly 0.9s ease-in calc(var(--i) * 0.15s) forwards; }
+@keyframes fly { 0% { opacity: 1; } 90% { opacity: 1; } 100% { left: calc(100% - 140px); top: 40px; opacity: 0; } }
+.screen.pause { justify-content: space-evenly; }
+.line { font-size: 36px; font-weight: 700; }
+.tiles { display: flex; gap: 24px; justify-content: center; }
+.choice { width: 220px; height: 220px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.choice .emoji { font-size: 120px; line-height: 1; }
+.choice img { width: 80%; height: 80%; }
+.choice.glow { box-shadow: 0 0 0 10px var(--sky), var(--shadow); animation: glow 1s ease-in-out infinite alternate; }
+@keyframes glow { to { box-shadow: 0 0 0 18px var(--sky), var(--shadow); } }
+.wiggle { animation: shake 0.4s; }
+/* After the rules it turns off: at equal specificity the later rule wins. The glow's static outline stays. */
+@media (prefers-reduced-motion: reduce) {
+  .word-slot, .choice.glow, .wiggle { animation: none; }
+  .fly { display: none; }
+}
+/* The POW sits left of "You read ...!", sized to the room there, so it covers no text. */
+.said { position: relative; }
+.pow { position: absolute; top: 50%; right: calc(100% + 24px); transform: translateY(-50%) rotate(-10deg); font-family: Bangers, Impact, sans-serif; font-size: min(120px, 11vw); line-height: 1; white-space: nowrap; color: var(--sun); -webkit-text-stroke: 4px var(--ink); pointer-events: none; }
+.chest { display: flex; align-items: center; gap: 24px; }
+.chest-gems { display: flex; align-items: center; gap: 8px; font-family: Bangers, Impact, sans-serif; font-size: 56px; }
+.cheer { display: flex; align-items: flex-end; gap: 30px; min-height: 0; }
+.max-end { width: 160px; height: 184px; min-height: 0; }
+.strip { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; font-size: 28px; }
+.chip { background: var(--sun); border: 3px solid var(--ink); border-radius: 12px; padding: 0 14px; }
+.veil { z-index: 3; }
+.grown { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(92vw, 640px); max-height: 94dvh; font-size: 19px; }
+.grown h2 { font-size: 40px; }
+.grown dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; text-align: left; }
+.grown dt { font-weight: 700; }
+.grown dd { margin: 0; }
+.grown select { min-height: 44px; margin-left: 10px; max-width: 360px; font: inherit; }
+
+@media (orientation: portrait) {
+  .cover-title { font-size: 16px; }
+  /* Every page picture is 320 x 150: the panel takes that shape, and the sentence sits under it. */
+  .screen.page { justify-content: center; }
+  .page-art { flex: 0 1 auto; aspect-ratio: 320 / 150; }
+  .page .story { flex: 0 0 auto; min-height: 220px; }
+  .choice { width: 210px; height: 210px; }
+}

@@ -13,3 +13,9 @@ export async function readingIsOn(db: Firestore, familyUid: string, kidId: strin
     return false;
   }
 }
+
+/** The switch as the server has it now, with no cached copy (plan D3). Rejects when the server cannot be read. */
+export async function accessOnServer(db: Firestore, familyUid: string, kidId: string): Promise<boolean> {
+  const snap = await getDocFromServer(doc(db, 'families', familyUid, 'kids', kidId, 'reading', 'access'));
+  return snap.data()?.on === true;
+}

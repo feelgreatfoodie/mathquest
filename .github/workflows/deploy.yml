@@ -38,6 +38,7 @@ jobs:
           VITE_FIREBASE_AUTH_DOMAIN: demo-ci.firebaseapp.com
           VITE_FIREBASE_PROJECT_ID: demo-ci
           VITE_FIREBASE_APP_ID: '1:1:web:ci'
+      - run: node scripts/check-reading-bundle.mjs
 
   # Playwright e2e on Linux, chromium only, for every PR. The dev servers start from playwright.config.ts in
   # local data mode and with fake public Firebase ids, so no secret and no production config is used.

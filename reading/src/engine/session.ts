@@ -12,6 +12,10 @@ export interface ReadingEvent {
   /** Null when there was no tap. */
   promptToTapMs: number | null;
   outcome: Outcome;
+  /**
+   * The gem TABLE value for the outcome, before the daily cap. The award may be paid later (offline queue), so the paid value
+   * is unknown when the event is written.
+   */
   gems: number;
 }
 
