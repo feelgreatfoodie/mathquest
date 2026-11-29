@@ -48,12 +48,12 @@ The order follows the lead reader's demand, what each phase reuses, and the risk
 - **Rollout:** each new mode or module is a per-kid parent setting, and the default experience never changes without the parent's say.
 - **Deploy timing (Flynn's ruling, 2026-11-21, task LXDOcyuF; grid#1651):**
   - Urgent deploys go out at any hour: a bug that breaks or harms gameplay or kid sign-in, or a security fix.
-  - Everything else is batched overnight, after 21:00 PT (05:00Z).
+  - Everything else is batched nightly, at 20:30 PT (04:30Z) (Flynn, 2026-11-29).
   - Every deploy record says "urgent" with the reason, or "batch".
   - No deploy ever raises `config/app.minVersion`. Merges are never held.
-  - The laptop that runs deploys is offline from about 21:00 to 08:00 PT, and the CI deploy job is disabled. Until Flynn rules otherwise, the batch runs at 21:00 PT if the laptop is online, or else in the next morning's first session, before 12:00 PT.
+  - The laptop that runs deploys is offline from about 21:00 to 08:00 PT, and the CI deploy job is disabled. Until Flynn rules otherwise, the batch runs at 20:30 PT if the laptop is online, or else in the next morning's first session, before 12:00 PT.
   - Every ship plan states "urgent" (with its reason) or "batch" before any deploy.
-  - This replaces the 20:00Z window recorded in #78 and the first draft of this PR.
+  - This replaces the 21:00 PT batch time of 2026-11-21, which had replaced the 20:00Z window recorded in #78 and that PR's first draft.
 - **Definition of done:** deployed to math.rezzed.ai, screenshots at iPad size, and a RESULT to TENSOR with the PR link, test counts, and the checks Flynn must do on the iPad.
 
 ## 5. Measures (parent area, added in Phase 2)
