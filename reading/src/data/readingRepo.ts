@@ -1,0 +1,141 @@
+import { collection, doc, getDoc, getDocs, increment, runTransaction, serverTimestamp, setDoc, type Firestore } from 'firebase/firestore';
+import type { ReadingCard } from '../engine/cards';
+import { DEFAULT_CAPS } from '../engine/constants';
+import { dayKey } from '../engine/dayKey';
+import type { Caps } from '../engine/gems';
+import type { ReadingSession } from '../engine/session';
+import { EMPTY_STATE, pay, type Award, type StoredState } from './pay';
+
+export type { Award } from './pay';
+export type ReadingState = Pick<StoredState, 'reads'> & { today: StoredState['readingGemsToday'] };
+export type ReadingCards = Record<string, ReadingCard>;
+
+/** Reading's storage. Its only write on the kid doc is `award`: an increment of game.gems. */
+export interface ReadingRepo {
+  /** Pays one award and returns the gems it added: 0 when it was already paid or the day's cap leaves nothing. */
+  award(kidId: string, award: Award): Promise<number>;
+  /** Card and session writes resolve when the server has them. Offline the Firestore cache queues them: do not wait. */
+  saveCard(kidId: string, card: ReadingCard): Promise<void>;
+  /** Writes the session doc with all its events so far (it only ever grows). */
+  appendEvents(kidId: string, session: ReadingSession): Promise<void>;
+  loadCards(kidId: string): Promise<ReadingCards>;
+  loadState(kidId: string): Promise<ReadingState>;
+  loadSettings(kidId: string): Promise<Caps>;
+}
+
+const stateOf = (data: Partial<StoredState> | undefined): StoredState => ({ ...EMPTY_STATE, ...data });
+const capsOf = (data: Partial<Caps> | undefined): Caps => ({ fullRate: data?.fullRate ?? DEFAULT_CAPS.fullRate, halfRate: data?.halfRate ?? DEFAULT_CAPS.halfRate });
+
+export class FirestoreReadingRepo implements ReadingRepo {
+  constructor(
+    private db: Firestore,
+    private familyUid: string,
+    private now: () => number = Date.now,
+  ) {}
+
+  private kid(kidId: string) {
+    return doc(this.db, 'families', this.familyUid, 'kids', kidId);
+  }
+
+  async award(kidId: string, award: Award): Promise<number> {
+    const kidRef = this.kid(kidId);
+    const stateRef = doc(kidRef, 'reading', 'state');
+    const settingsRef = doc(kidRef, 'reading', 'settings');
+    return runTransaction(this.db, async (tx) => {
+      const [state, settings] = await Promise.all([tx.get(stateRef), tx.get(settingsRef)]);
+      const stored = state.data() as StoredState | undefined;
+      const paid = pay(stateOf(stored), award, capsOf(settings.data() as Caps | undefined), dayKey(this.now()));
+      if (!paid) return 0;
+      // The one field of the kid doc, by its path. `game` is never written whole: that would drop what this build does not know.
+      if (paid.gems > 0) tx.update(kidRef, { 'game.gems': increment(paid.gems) });
+      tx.set(stateRef, { ...paid.next, updatedAt: serverTimestamp() });
+      return paid.gems;
+    });
+  }
+
+  async saveCard(kidId: string, card: ReadingCard): Promise<void> {
+    await setDoc(doc(this.kid(kidId), 'readingCards', card.wordId), { ...card, updatedAt: serverTimestamp() });
+  }
+
+  async appendEvents(kidId: string, session: ReadingSession): Promise<void> {
+    await setDoc(doc(this.kid(kidId), 'readingSessions', session.id), session);
+  }
+
+  async loadCards(kidId: string): Promise<ReadingCards> {
+    const snap = await getDocs(collection(this.kid(kidId), 'readingCards'));
+    return Object.fromEntries(snap.docs.map((d) => {
+      const { updatedAt: _stamp, ...card } = d.data();
+      return [d.id, card as ReadingCard];
+    }));
+  }
+
+  async loadState(kidId: string): Promise<ReadingState> {
+    const snap = await getDoc(doc(this.kid(kidId), 'reading', 'state'));
+    const s = stateOf(snap.data() as StoredState | undefined);
+    return { today: s.readingGemsToday, reads: s.reads };
+  }
+
+  async loadSettings(kidId: string): Promise<Caps> {
+    const snap = await getDoc(doc(this.kid(kidId), 'reading', 'settings'));
+    return capsOf(snap.data() as Caps | undefined);
+  }
+}
+
+/** Local mode (npm run dev:reading, CI Playwright): the same calls on localStorage, under reading:v1:{kidId}:*. */
+export class LocalReadingRepo implements ReadingRepo {
+  constructor(
+    private storage: Storage = localStorage,
+    private now: () => number = Date.now,
+  ) {}
+
+  private key(kidId: string, name: string): string {
+    return `reading:v1:${kidId}:${name}`;
+  }
+
+  private read<T>(kidId: string, name: string, fallback: T): T {
+    try {
+      const raw = this.storage.getItem(this.key(kidId, name));
+      return raw ? (JSON.parse(raw) as T) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  private write(kidId: string, name: string, value: unknown): void {
+    this.storage.setItem(this.key(kidId, name), JSON.stringify(value));
+  }
+
+  /** Local mode's wallet: there is no kid doc. */
+  gems(kidId: string): number {
+    return this.read(kidId, 'gems', 0);
+  }
+
+  async award(kidId: string, award: Award): Promise<number> {
+    const paid = pay(stateOf(this.read<StoredState | undefined>(kidId, 'state', undefined)), award, await this.loadSettings(kidId), dayKey(this.now()));
+    if (!paid) return 0;
+    this.write(kidId, 'gems', this.gems(kidId) + paid.gems);
+    this.write(kidId, 'state', paid.next);
+    return paid.gems;
+  }
+
+  async saveCard(kidId: string, card: ReadingCard): Promise<void> {
+    this.write(kidId, 'cards', { ...(await this.loadCards(kidId)), [card.wordId]: card });
+  }
+
+  async appendEvents(kidId: string, session: ReadingSession): Promise<void> {
+    this.write(kidId, `session:${session.id}`, session);
+  }
+
+  async loadCards(kidId: string): Promise<ReadingCards> {
+    return this.read<ReadingCards>(kidId, 'cards', {});
+  }
+
+  async loadState(kidId: string): Promise<ReadingState> {
+    const s = stateOf(this.read<StoredState | undefined>(kidId, 'state', undefined));
+    return { today: s.readingGemsToday, reads: s.reads };
+  }
+
+  async loadSettings(kidId: string): Promise<Caps> {
+    return capsOf(this.read<Caps | undefined>(kidId, 'settings', undefined));
+  }
+}

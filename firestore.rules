@@ -47,6 +47,100 @@ service cloud.firestore {
         && request.auth.token.kidId == kidId;
     }
 
+    // Reading Quest. reading/access is its off switch: a missing doc makes get() fail, and a failed rule denies, so a
+    // missing doc means off. One document access call.
+    function readingOn(uid, kidId) {
+      return get(/databases/$(database)/documents/families/$(uid)/kids/$(kidId)/reading/access).data.get('on', false) == true;
+    }
+
+    // The ids of cards, sessions and awards.
+    function readingIdOk(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{1,40}$');
+    }
+
+    // One of the last 10 award ids. Rules have no loop, so readingStateOk names each index.
+    function readingAwardIdOk(ids, i) {
+      return ids.size() <= i || readingIdOk(ids[i]);
+    }
+
+    // The day in reading/state is within 1 day of the server's, so a device a time zone ahead or behind passes and a wrong
+    // clock does not store a day that would stop the gems for long. A string that is not a real date is an error in
+    // timestamp.date, which denies.
+    function readingDayOk(day) {
+      let parts = day.split('-');
+      let at = timestamp.date(int(parts[0]), int(parts[1]), int(parts[2]));
+      return at >= request.time.date() - duration.value(1, 'd') && at <= request.time.date() + duration.value(1, 'd');
+    }
+
+    // reading/state: today's gem count, books finished and the last 10 award ids. `reads` is bounded by size only.
+    function readingStateOk() {
+      let d = request.resource.data;
+      let today = d.readingGemsToday;
+      let ids = d.recentAwardIds;
+      return d.keys().hasOnly(['readingGemsToday', 'reads', 'recentAwardIds', 'updatedAt'])
+        && d.keys().hasAll(['readingGemsToday', 'reads', 'recentAwardIds', 'updatedAt'])
+        && today is map && today.keys().hasOnly(['date', 'earned']) && today.keys().hasAll(['date', 'earned'])
+        && today.date is string && today.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && readingDayOk(today.date)
+        && today.earned is int && today.earned >= 0 && today.earned <= 1000
+        && d.reads is map && d.reads.size() <= 20
+        && ids is list && ids.size() <= 10
+        && readingAwardIdOk(ids, 0) && readingAwardIdOk(ids, 1) && readingAwardIdOk(ids, 2) && readingAwardIdOk(ids, 3)
+        && readingAwardIdOk(ids, 4) && readingAwardIdOk(ids, 5) && readingAwardIdOk(ids, 6) && readingAwardIdOk(ids, 7)
+        && readingAwardIdOk(ids, 8) && readingAwardIdOk(ids, 9)
+        && d.updatedAt == request.time;
+    }
+
+    // reading/settings: the two daily gem caps, set by a grown-up.
+    function readingSettingsOk() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['fullRate', 'halfRate', 'at']) && d.keys().hasAll(['fullRate', 'halfRate', 'at'])
+        && d.fullRate is int && d.halfRate is int
+        && d.fullRate >= 1 && d.fullRate <= d.halfRate && d.halfRate <= 300
+        && d.at is timestamp;
+    }
+
+    // The 5 counters of a word card.
+    function readingStatsKeysOk(stats) {
+      return stats is map
+        && stats.keys().hasOnly(['pauses', 'firstTry', 'afterTryAgain', 'afterHelp', 'noTap'])
+        && stats.keys().hasAll(['pauses', 'firstTry', 'afterTryAgain', 'afterHelp', 'noTap']);
+    }
+
+    // readingCards/{wordId}: one word's ladder step, FSRS state and counters.
+    function readingCardOk(wordId) {
+      let d = request.resource.data;
+      let keys = ['wordId', 'fsrs', 'ladderStep', 'cleanSessionsAtStep', 'learned', 'firstTryDays', 'stats', 'updatedAt'];
+      return d.keys().hasOnly(keys) && d.keys().hasAll(keys)
+        && d.wordId == wordId && wordId.matches('^w-[a-z]{1,12}$')
+        && d.ladderStep is int && d.ladderStep >= 0 && d.ladderStep <= 4
+        && d.cleanSessionsAtStep is int && d.cleanSessionsAtStep >= 0
+        && d.learned is bool
+        && d.firstTryDays is list && d.firstTryDays.size() <= 5
+        && d.fsrs is map
+        && readingStatsKeysOk(d.stats)
+        && d.updatedAt == request.time;
+    }
+
+    // A card's counters never go down, so a write never reduces its history.
+    function readingStatsKept() {
+      let a = request.resource.data.stats;
+      let b = resource.data.stats;
+      return a.pauses >= b.pauses && a.firstTry >= b.firstTry && a.afterTryAgain >= b.afterTryAgain
+        && a.afterHelp >= b.afterHelp && a.noTap >= b.noTap;
+    }
+
+    // readingSessions/{sessionId}: the events of one app open, at most 200.
+    function readingSessionOk(sessionId) {
+      let d = request.resource.data;
+      let keys = ['id', 'startedAt', 'endedAt', 'bookIds', 'events'];
+      return readingIdOk(sessionId)
+        && d.keys().hasOnly(keys) && d.keys().hasAll(keys)
+        && d.id == sessionId
+        && d.startedAt is number && d.endedAt is number
+        && d.bookIds is list && d.bookIds.size() <= 20
+        && d.events is list && d.events.size() <= 200;
+    }
+
     // The only kid doc fields a run writes. Everything else (name, settings, paceMultiplier,
     // hasPin, createdAt) is parent-only.
     function kidOnlyChangedGame() {
@@ -840,7 +934,9 @@ service cloud.firestore {
           || giftReceiveOk(uid, kidId);
 
         // Reading Quest (reading.rezzed.ai). reading/access = { on, at } is its off switch: a missing doc means off. Only a
-        // parent writes it; the parent and that kid read it. Every other doc under reading/ is closed.
+        // parent writes it; the parent and that kid read it. reading/state and reading/settings have their own blocks below.
+        // Every match is an exact doc id, never reading/{docId}: rules OR their matches, so a wildcard could open the off
+        // switch to a kid. Every other doc under reading/ is closed.
         match /reading/access {
           allow read: if isParent(uid) || isKid(uid, kidId);
           allow create, update: if isParent(uid)
@@ -848,6 +944,36 @@ service cloud.firestore {
             && request.resource.data.keys().hasAll(['on', 'at'])
             && request.resource.data.on is bool
             && request.resource.data.at is timestamp;
+          allow delete: if isParent(uid);
+        }
+
+        // Only a kid token writes it (Reading has no grown-up sign-in), and only while access is on.
+        match /reading/state {
+          allow read: if isParent(uid) || isKid(uid, kidId);
+          allow create, update: if isKid(uid, kidId) && readingOn(uid, kidId) && readingStateOk();
+          allow delete: if isParent(uid);
+        }
+
+        match /reading/settings {
+          allow read: if isParent(uid) || isKid(uid, kidId);
+          allow create, update: if isParent(uid) && readingSettingsOk();
+          allow delete: if isParent(uid);
+        }
+
+        match /readingCards/{wordId} {
+          allow read: if isParent(uid) || isKid(uid, kidId);
+          allow create: if isKid(uid, kidId) && readingOn(uid, kidId) && readingCardOk(wordId);
+          allow update: if isKid(uid, kidId) && readingOn(uid, kidId) && readingCardOk(wordId) && readingStatsKept();
+          allow delete: if isParent(uid);
+        }
+
+        // An update only appends: startedAt is fixed and the events list never shrinks.
+        match /readingSessions/{sessionId} {
+          allow read: if isParent(uid) || isKid(uid, kidId);
+          allow create: if isKid(uid, kidId) && readingOn(uid, kidId) && readingSessionOk(sessionId);
+          allow update: if isKid(uid, kidId) && readingOn(uid, kidId) && readingSessionOk(sessionId)
+            && request.resource.data.startedAt == resource.data.startedAt
+            && request.resource.data.events.size() >= resource.data.events.size();
           allow delete: if isParent(uid);
         }
 

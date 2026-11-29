@@ -7,6 +7,7 @@ import type { VersionGuard } from '@mq/data/versionGate';
 import { readingIsOn } from './data/access';
 import { readingGuard } from './data/guard';
 import { getKidWallet, type KidWallet } from './data/kidDoc';
+import { LocalReadingRepo } from './data/readingRepo';
 import { forgetTileKinds, rememberTileKind } from './data/tileKinds';
 import { Locked } from './ui/Locked';
 import { Rack } from './ui/Rack';
@@ -18,6 +19,9 @@ type Screen = { name: 'boot' } | { name: 'signin' } | { name: 'locked' } | { nam
 
 /** The pad's sign-in in progress, kept until the kid doc gives its tile the hero and the pad kind. `remember` is false in school mode. */
 let pending: { who: string; remember: Promise<boolean> } | null = null;
+
+/** Local mode has no sign-in and no kid doc: this made-up player stands in, with the gems kept on this device. */
+const LOCAL_KID = { id: 'local-kid', hero: 'knight', displayName: 'Pip' };
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'boot' });
@@ -47,7 +51,11 @@ export function App() {
 
   useEffect(() => {
     if (dataMode !== 'firestore') {
-      setScreen({ name: 'problem' });
+      // The dev server only (npm run dev:reading and the browser tests). A built bundle in local mode shows the problem notice.
+      if (import.meta.env.DEV) {
+        const { id, hero, displayName } = LOCAL_KID;
+        setScreen({ name: 'rack', wallet: { gems: new LocalReadingRepo().gems(id), hero, displayName, hasPicturePin: false } });
+      } else setScreen({ name: 'problem' });
       return;
     }
     const { auth, db } = getFirebase();
