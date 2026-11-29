@@ -5,14 +5,22 @@
 //
 // It creates a throwaway family with two kids. The digits kid types a first name and gets the keypad, never the picture grid
 // (locked screen). The pictures kid taps a tile seeded in storage with kind 'pictures' (locked screen), then reading/access is
-// turned on and they sign in again (the rack with their gems). It checks both kid docs are byte-equal as canonical JSON, cleans
-// up and checks meta/parentCount is back. It expects the legacy sign-in screen (config/app.signin2 not set). Creating and cleaning up are deploy-probe's own helpers. It touches no real family.
+// turned on and they sign in again (the rack with their gems). It checks both kid docs are byte-equal as canonical JSON. Then the
+// pictures kid opens book 1 and makes one first-try pause (gems and reading/state's earned rise by 2), access goes off with the
+// next pause open (locked screen, nothing paid) and the kid doc is equal except game.gems. It cleans up and checks
+// meta/parentCount is back. It expects the legacy sign-in screen (config/app.signin2 not set). Creating and cleaning up are
+// deploy-probe's own helpers. It touches no real family.
 
 import { randomBytes, randomInt } from 'node:crypto';
 import { buildDocs, cleanup, create, hashPin, makeProbe, parseArgs as parseDeployArgs } from './deploy-probe.mjs';
 
 export const GEMS = 37;
 const LIVE = 'https://reading.rezzed.ai/';
+
+/** What one first-try pause pays (reading/src/engine/constants.ts TAP_GEMS). */
+const FIRST_TRY = 2;
+/** How long a paid pause has to reach the server: 40 looks, half a second apart. */
+const LOOKS = 40;
 
 export function parseArgs(argv) {
   return parseDeployArgs(argv.includes('--url') ? argv : [...argv, '--url', LIVE]);
@@ -44,9 +52,10 @@ export function readingDocs(p, picture, now = Date.now(), salt = randomBytes(16)
 
 /**
  * The probe itself, with the browser passed in: `visit({ name, picture })` or `visit({ name, pin })` signs in on the site and
- * resolves with { screen: 'locked' | 'rack' | 'grid', gems? }.
+ * resolves with { screen: 'locked' | 'rack' | 'grid', gems? }. `play({ name, picture }, { paid, off })` makes a first-try pause
+ * in book 1, awaits `paid`, opens a second pause, awaits `off`, answers it and resolves with the screen that follows.
  */
-export async function readingProbe({ db, visit, p = makeProbe(), picture = makePicture(), log = () => {} }) {
+export async function readingProbe({ db, visit, play, p = makeProbe(), picture = makePicture(), log = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const problems = [];
   const kidPath = `families/${p.familyUid}/kids/${p.kidId}`;
   const countOf = async () => Number((await db.doc('meta/parentCount').get()).data()?.count ?? 0);
@@ -71,6 +80,27 @@ export async function readingProbe({ db, visit, p = makeProbe(), picture = makeP
     else if (on.gems !== String(GEMS)) problems.push(`access on: gems read "${on.gems}", want ${GEMS}`);
 
     if ((await kidJson()) !== before) problems.push('kid doc changed during the sign-ins');
+
+    const data = async (path) => (await db.doc(path).get()).data();
+    const gems = async () => (await data(kidPath)).game.gems;
+    const earned = async () => (await data(`${kidPath}/reading/state`))?.readingGemsToday?.earned ?? 0;
+    const kidBefore = await data(kidPath);
+    const want = GEMS + FIRST_TRY;
+    const after = await play(
+      { name: p.name, picture },
+      {
+        paid: async () => {
+          for (let i = 0; i < LOOKS && (await gems()) !== want; i++) await wait(500);
+          if ((await gems()) !== want) problems.push(`first-try pause: gems ${await gems()}, want ${want}`);
+          if ((await earned()) !== FIRST_TRY) problems.push(`first-try pause: earned today ${await earned()}, want ${FIRST_TRY}`);
+        },
+        off: () => db.doc(`${kidPath}/reading/access`).set({ on: false, at: new Date() }),
+      },
+    );
+    if (after.screen !== 'locked') problems.push(`access off: got ${after.screen}, want locked`);
+    if ((await gems()) !== want) problems.push(`access off: gems ${await gems()}, want ${want}`);
+    const kidAfter = await data(kidPath);
+    if (canonicalJson({ ...kidAfter, game: { ...kidAfter.game, gems: GEMS } }) !== canonicalJson(kidBefore)) problems.push('kid doc changed beyond game.gems during the pauses');
   } catch (e) {
     problems.push(`probe error: ${e instanceof Error ? e.message : String(e)}`);
   } finally {
@@ -91,30 +121,64 @@ export const pictureTile = (name) => ({
   'reading:v1:tileKinds': JSON.stringify({ [name.toLowerCase()]: 'pictures' }),
 });
 
-/** A fresh browser context per visit, so each one is a device that has never signed in, apart from a seeded tile. */
+/** A fresh browser context, so each one is a device that has never signed in, apart from a seeded tile. */
+async function onNewDevice(browser, url, { name, picture, pin }, use) {
+  const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+  try {
+    if (picture) await context.addInitScript((items) => Object.entries(items).forEach(([k, v]) => localStorage.setItem(k, v)), pictureTile(name));
+    const page = await context.newPage();
+    await page.goto(url);
+    if (picture) {
+      await page.getByTestId('tile').click();
+      for (const letter of picture) await page.locator(`.picture-key[data-icon="${letter.charCodeAt(0) - 97}"]`).click();
+    } else {
+      await page.getByLabel('First name').fill(name);
+      await page.getByRole('button', { name: 'Next' }).click();
+      await page.locator('.keypad').or(page.getByTestId('picture-pad')).waitFor({ timeout: 30_000 });
+      if (await page.getByTestId('picture-pad').isVisible()) return { screen: 'grid' };
+      for (const digit of pin) await page.locator('.keypad .key', { hasText: new RegExp(`^${digit}$`) }).click();
+    }
+    await page.getByTestId('locked').or(page.getByTestId('rack')).waitFor({ timeout: 30_000 });
+    return await use(page);
+  } finally {
+    await context.close();
+  }
+}
+
 export function browserVisit(browser, url) {
-  return async ({ name, picture, pin }) => {
-    const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
-    try {
-      if (picture) await context.addInitScript((items) => Object.entries(items).forEach(([k, v]) => localStorage.setItem(k, v)), pictureTile(name));
-      const page = await context.newPage();
-      await page.goto(url);
-      if (picture) {
-        await page.getByTestId('tile').click();
-        for (const letter of picture) await page.locator(`.picture-key[data-icon="${letter.charCodeAt(0) - 97}"]`).click();
-      } else {
-        await page.getByLabel('First name').fill(name);
-        await page.getByRole('button', { name: 'Next' }).click();
-        await page.locator('.keypad').or(page.getByTestId('picture-pad')).waitFor({ timeout: 30_000 });
-        if (await page.getByTestId('picture-pad').isVisible()) return { screen: 'grid' };
-        for (const digit of pin) await page.locator('.keypad .key', { hasText: new RegExp(`^${digit}$`) }).click();
-      }
-      await page.getByTestId('locked').or(page.getByTestId('rack')).waitFor({ timeout: 30_000 });
+  return (who) =>
+    onNewDevice(browser, url, who, async (page) => {
       if (await page.getByTestId('locked').isVisible()) return { screen: 'locked' };
       return { screen: 'rack', gems: (await page.getByTestId('gems').innerText()).trim() };
-    } finally {
-      await context.close();
-    }
+    });
+}
+
+/** Opens book 1 and resolves at its first pause, with a function that taps the right picture. */
+async function openPause(page) {
+  await page.getByTestId('book-01-rex-can-hop').click();
+  await page.getByRole('button', { name: 'Read!' }).click();
+  await page.getByTestId('pause').waitFor({ timeout: 60_000 });
+  const word = (await page.getByTestId('word-slot').innerText()).replace(/\s/g, '').toLowerCase();
+  return () => page.locator(`[data-testid="choice"][data-word="${word}"]`).click();
+}
+
+/**
+ * Two devices, one pause each: a new reader's book has 1 pause, so the pause made with access off is the first one of the
+ * next opening, on a card the server now has.
+ */
+export function browserPlay(browser, url) {
+  return async (who, { paid, off }) => {
+    await onNewDevice(browser, url, who, async (page) => {
+      await (await openPause(page))();
+      await paid();
+    });
+    return onNewDevice(browser, url, who, async (page) => {
+      const tap = await openPause(page);
+      await off();
+      await tap();
+      await page.getByTestId('locked').waitFor({ timeout: 30_000 }).catch(() => undefined);
+      return { screen: (await page.getByTestId('locked').isVisible()) ? 'locked' : 'rack' };
+    });
   };
 }
 
@@ -133,12 +197,12 @@ async function main() {
   const browser = await chromium.launch({ channel: 'chrome' });
   let r;
   try {
-    r = await readingProbe({ db: getFirestore(), visit: browserVisit(browser, args.url), log: console.error });
+    r = await readingProbe({ db: getFirestore(), visit: browserVisit(browser, args.url), play: browserPlay(browser, args.url), log: console.error });
   } finally {
     await browser.close();
   }
   for (const m of r.problems) console.error(`FAIL ${m}`);
-  console.log(`reading-live-probe ${r.ok ? 'PASS' : 'FAIL'} project=${args.project}: digits keypad, pictures tile, locked, rack, kid docs byte-equal, cleanup (${args.url})`);
+  console.log(`reading-live-probe ${r.ok ? 'PASS' : 'FAIL'} project=${args.project}: digits keypad, pictures tile, locked, rack, first-try pause +2, access off locks, kid docs equal but gems, cleanup (${args.url})`);
   process.exit(r.ok ? 0 : 1);
 }
 
