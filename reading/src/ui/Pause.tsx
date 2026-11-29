@@ -136,9 +136,12 @@ export function Pause({ before, token, step, gems, waiting: queued, onAnswer, on
       <p className="story so-far">
         {before.join(' ')} <span className="word-slot" data-testid="word-slot">{parts.map((p, i) => <span key={i} className={i === lit ? 'lit' : ''}>{p}</span>)}</span>
       </p>
-      <p className="panel line" role="status">
-        {finished ? `You read ${word}!` : state.phase === 'help' ? `This says ${word}.` : state.phase === 'again' ? 'Try again!' : 'Tap the picture.'}
-      </p>
+      <div className="said">
+        <p className="panel line" role="status">
+          {finished ? `You read ${word}!` : state.phase === 'help' ? `This says ${word}.` : state.phase === 'again' ? 'Try again!' : 'Tap the picture.'}
+        </p>
+        {finished ? <div className="pow" aria-hidden="true">POW!</div> : null}
+      </div>
       <div className="tiles">
         {choices.map((c) => (
           <button
@@ -154,7 +157,6 @@ export function Pause({ before, token, step, gems, waiting: queued, onAnswer, on
           </button>
         ))}
       </div>
-      {finished ? <div className="pow" aria-hidden="true">POW!</div> : null}
       {finished
         ? [0, 1].map((i) => (
             <span key={i} className="fly" aria-hidden="true" style={{ '--i': i } as CSSProperties}>

@@ -1,5 +1,5 @@
 import { readFileSync, mkdirSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /**
  * Reading Quest, Read With Me, in local mode: no Firebase, the made-up player Pip, gems on the device. The voice is a stub
@@ -358,3 +358,45 @@ test('in portrait the art panel fits the art, with no half-empty panel (V4)', as
   expect(art.width / art.height).toBeLessThan(2.27);
   expect((await box(page, '.page .story')).height).toBeLessThan(400);
 });
+
+test('with reduced motion the target tile keeps its outline and nothing on a tile moves', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, runAt(1));
+  await startBook(page);
+  await toPause(page);
+  const look = (tile: Locator) => tile.evaluate((el) => ({ animation: getComputedStyle(el).animationName, shadow: getComputedStyle(el).boxShadow }));
+  await wrong(page);
+  await expect(page.locator('.choice.wiggle')).toHaveCount(1);
+  expect.soft((await look(page.locator('.choice.wiggle'))).animation, 'wrong tile').toBe('none');
+  await wrong(page, 1);
+  await expect(page.locator('.choice.glow')).toHaveCount(1);
+  const target = await look(page.locator(`[data-testid="choice"][data-word="${await word(page)}"]`));
+  expect(target.animation, 'target tile').toBe('none');
+  expect(target.shadow).toContain('rgb(76, 201, 240) 0px 0px 0px 10px');
+});
+
+type Box = { x: number; y: number; width: number; height: number };
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+for (const size of [...SIZES, { width: 1024, height: 768 }]) {
+  test(`the POW leaves "You read ...!" and the sentence readable at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await open(page, { ...runAt(1), [`reading:v1:${KID}:gems`]: '10' });
+    await startBook(page);
+    await toPause(page);
+    await page.evaluate(() => document.fonts.ready);
+    // The clock stops here, so the finished pause stays on screen while it is measured.
+    await page.clock.install();
+    await right(page);
+    await expect(page.locator('.pow')).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('You read');
+    const pow = await box(page, '.pow');
+    expect(pow.x).toBeGreaterThanOrEqual(0);
+    expect(pow.y).toBeGreaterThanOrEqual(0);
+    expect(pow.x + pow.width).toBeLessThanOrEqual(size.width);
+    expect(pow.y + pow.height).toBeLessThanOrEqual(size.height);
+    for (const selector of ['[role="status"]', '.so-far', '[data-testid="word-slot"]', '[data-testid="gems"]']) {
+      expect(overlaps(pow, await box(page, selector)), `POW over ${selector}`).toBe(false);
+    }
+  });
+}
