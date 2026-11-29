@@ -60,7 +60,8 @@ export default defineConfig(({ command, mode }) => {
           // Offline after the first load: the art, pictures, fonts and letter sounds are all precached.
           globPatterns: ['**/*.{js,css,html,svg,woff2,json,mp3,png}'],
           // Firebase auth helper pages must always hit the network.
-          navigateFallbackDenylist: [/^\/__\//],
+          // /popup-check/ is its own page, so the kid app must not answer for it. Removed with the next Reading deploy.
+          navigateFallbackDenylist: [/^\/__\//, /^\/popup-check/],
         },
       }),
     ],

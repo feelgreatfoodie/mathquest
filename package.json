@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "dev:reading": "vite -c reading/vite.config.ts",
-    "build:reading": "tsc --noEmit -p reading && vite build -c reading/vite.config.ts",
+    "build:reading": "tsc --noEmit -p reading && vite build -c reading/vite.config.ts && vite build -c reading/vite.popup.config.ts",
     "check:reading-bundle": "node scripts/check-reading-bundle.mjs",
     "deploy:reading": "npm run build:reading && firebase deploy --only hosting:rezzed-reading --project rezzed-mathquest",
     "typecheck": "tsc --noEmit",
