@@ -81,6 +81,8 @@ const config = {
   build: { chunkSizeWarningLimit: 1100 },
   test: {
     environment: 'node',
+    // reading/src/App.test.ts renders Reading's App, which imports Math Quest modules as `@mq/...`.
+    alias: { '@mq': new URL('./src', import.meta.url).pathname },
     include: ['src/**/*.test.ts', 'reading/src/**/*.test.ts', 'scripts/**/*.test.ts', 'functions/test/clientip.test.ts'],
   },
 };

@@ -79,6 +79,29 @@ describe('reading-live-probe pieces (no network)', () => {
     expect(db.docs.get('meta/parentCount')).toEqual({ count: 3 });
   });
 
+  it('adds a digits kid: no picture hash, no flag, no second nameKeys claim', () => {
+    const docs = Object.fromEntries(readingDocs(P, 'abcd', 5)) as Record<string, Data>;
+    expect(docs['pinIndex/probe-fam/kids/probe-kid-digits']).toMatchObject({ nameKey: 'zprobeabcd' });
+    expect(docs['pinIndex/probe-fam/kids/probe-kid-digits']).not.toHaveProperty('pic');
+    expect(docs[`${KID}-digits`]).not.toHaveProperty('hasPicturePin');
+    expect(docs[KID]!.hasPicturePin).toBe(true);
+    expect(Object.keys(docs).filter((p) => p.startsWith('nameKeys/'))).toEqual(['nameKeys/zprobeabc']);
+  });
+
+  it('signs in both kinds, and fails when the digits kid sees the picture grid', async () => {
+    const db = fakeDb({ 'meta/parentCount': { count: 3 } });
+    const good = goodSite(db);
+    const seen: unknown[] = [];
+    await readingProbe({ db, p: P, picture: 'abcd', visit: async (v: unknown) => (seen.push(v), good()) });
+    expect(seen).toEqual([{ name: 'zprobeabcd', pin: '1234' }, { name: 'zprobeabc', picture: 'abcd' }, { name: 'zprobeabc', picture: 'abcd' }]);
+
+    const bad = fakeDb({ 'meta/parentCount': { count: 3 } });
+    const site = goodSite(bad);
+    const r = await run(bad, (async (v: { pin?: string }) => (v.pin ? { screen: 'grid' } : site())) as never);
+    expect(r.problems).toEqual(['digits kid: got grid, want locked']);
+    expect([...bad.docs.keys()]).toEqual(['meta/parentCount']);
+  });
+
   it('writes under the throwaway family only', async () => {
     const db = fakeDb({ 'meta/parentCount': { count: 3 } });
     await run(db);
