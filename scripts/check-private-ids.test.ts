@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { PassThrough } from 'node:stream';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error plain .mjs script, no types
-import { hashToken, loadNames, parseHashes, scanDiff, scanText } from './check-private-ids.mjs';
+import { STDIN_IDLE_MS, hashToken, loadNames, parseHashes, readStdin, scanDiff, scanText } from './check-private-ids.mjs';
 
 // Every value below is made up. The real list holds hashes only (scripts/private-id-hashes.txt).
 const FAKE_KID = 'a1b2c3d4e5f60718293a';
@@ -95,5 +96,102 @@ describe('name check (local names file)', () => {
     expect(r.status).toBe(0);
     expect(r.stderr).toContain('WARNING');
     expect(r.stdout + r.stderr).not.toMatch(/zorblat/i);
+  });
+});
+
+// A scan that read nothing proves nothing. The checker is copied beside a made-up hash file, so these tests use no real value.
+describe('an empty scan never passes', () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ids-empty-')));
+  const script = join(dir, 'check-private-ids.mjs');
+  copyFileSync(new URL('./check-private-ids.mjs', import.meta.url), script);
+  writeFileSync(join(dir, 'private-id-hashes.txt'), `${hashToken('zorblat')}  first name\n${hashToken(FAKE_KID)}  kid doc id\n`);
+  const names = join(dir, 'names.txt');
+  writeFileSync(names, 'Quixa\n');
+  const run = (args: string[], input: string, at = script) =>
+    spawnSync(process.execPath, [at, ...args], { encoding: 'utf8', input, timeout: 10_000, env: { PATH: process.env.PATH ?? '', MQ_PRIVATE_NAMES: names } });
+  const textFile = (body: string) => {
+    const f = join(dir, 'text.txt');
+    writeFileSync(f, body);
+    return f;
+  };
+  const removalsOnly = ['diff --git a/f b/f', '--- a/f', '+++ b/f', '@@ -1,2 +1,1 @@', '-gone', ' kept'].join('\n');
+  const NOTHING = 'check-private-ids FAIL: nothing to scan\n';
+
+  it('control: a planted made-up name in the temporary hash file exits 1, with the same lines as before', () => {
+    const r = run([], diff('src/a.ts', 'hello Zorblat'));
+    expect([r.status, r.stdout, r.stderr]).toEqual([1, 'check-private-ids FAIL: 1 private value(s) in the diff\n', 'FAIL first name at src/a.ts:1\n']);
+  });
+
+  it.each(['', '\n', '  \n\t\n'])('fails on empty or blank input %j, from stdin and from --text', (input) => {
+    for (const r of [run([], input), run(['--allow-empty-diff'], input), run(['--text', textFile(input)], '')]) expect([r.status, r.stdout]).toEqual([1, NOTHING]);
+  });
+
+  it('fails on a diff with no added line, unless --allow-empty-diff says that is meant', () => {
+    const r = run([], removalsOnly);
+    expect([r.status, r.stdout]).toEqual([1, NOTHING]);
+    const allowed = run(['--allow-empty-diff'], removalsOnly);
+    expect([allowed.status, allowed.stdout]).toEqual([0, 'check-private-ids PASS (2 hashes, 1 names): 0 added lines scanned\n']);
+  });
+
+  it('still reports a hit in a diff with no added line: a path can name an id', () => {
+    const renamed = [`diff --git a/old b/cards-${FAKE_KID}.json`, 'similarity index 100%', 'rename from old', `rename to cards-${FAKE_KID}.json`].join('\n');
+    for (const args of [[], ['--allow-empty-diff']]) {
+      const r = run(args, renamed);
+      expect([r.status, r.stdout]).toEqual([1, 'check-private-ids FAIL: 1 private value(s) in the diff\n']);
+    }
+  });
+
+  it('passes a delete-only PR as CI sends it: the commit message lines are added lines', () => {
+    const r = run([], `${removalsOnly}\n+remove a line\n+\n`);
+    expect([r.status, r.stdout]).toEqual([0, 'check-private-ids PASS (2 hashes, 1 names): 2 added lines scanned\n']);
+  });
+
+  it('says how many lines it scanned', () => {
+    expect(run([], diff('f', 'one', 'two', 'three')).stdout).toBe('check-private-ids PASS (2 hashes, 1 names): 3 added lines scanned\n');
+    expect(run(['--text', textFile('a title\nand a body\n')], '').stdout).toBe('check-private-ids PASS (2 hashes, 1 names): 2 lines scanned\n');
+  });
+
+  it('runs when called through a symlinked path, and does not exit 0 in silence', () => {
+    const link = join(dir, 'link.mjs');
+    symlinkSync(script, link);
+    const r = run([], '', link);
+    expect([r.status, r.stdout]).toEqual([1, NOTHING]);
+  });
+});
+
+describe('reading stdin cannot hang', () => {
+  afterEach(() => vi.useRealTimers());
+  const fake = (isTTY = false) => Object.assign(new PassThrough(), { isTTY });
+
+  it('refuses a terminal at once, with the usage line', async () => {
+    await expect(readStdin(fake(true))).rejects.toMatchObject({ code: 2, message: expect.stringMatching(/^usage: git diff .*check-private-ids\.mjs/) });
+  });
+
+  it('gives up after 30 s with nothing arriving, before the first byte and after one', async () => {
+    expect(STDIN_IDLE_MS).toBe(30_000);
+    for (const first of [null, '+half a diff\n']) {
+      vi.useFakeTimers();
+      const stream = fake();
+      let failed: unknown = null;
+      readStdin(stream).catch((e: unknown) => (failed = e));
+      if (first) stream.write(first);
+      await vi.advanceTimersByTimeAsync(29_900);
+      expect(failed).toBeNull();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(failed).toMatchObject({ code: 1, message: 'check-private-ids FAIL: nothing arrived on stdin for 30 s' });
+    }
+  });
+
+  it('reads a slow input whole: the 30 s start again with every chunk', async () => {
+    vi.useFakeTimers();
+    const stream = fake();
+    const read = readStdin(stream);
+    for (const chunk of ['+a\n', '+b\n', '+c\n']) {
+      await vi.advanceTimersByTimeAsync(20_000);
+      stream.write(chunk);
+    }
+    stream.end();
+    await vi.advanceTimersByTimeAsync(0);
+    await expect(read).resolves.toBe('+a\n+b\n+c\n');
   });
 });
