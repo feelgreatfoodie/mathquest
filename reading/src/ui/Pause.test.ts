@@ -74,7 +74,8 @@ async function open(step: 0 | 1) {
     host.remove();
   };
   close = unmount;
-  return { host, run, tap, unmount, answered };
+  const tapWrong = () => act(async () => host.querySelector<HTMLButtonElement>('[data-testid="choice"]:not([data-word="run"])')!.click());
+  return { host, run, tap, tapWrong, unmount, answered };
 }
 
 const READ = 'speak:You read run!';
@@ -136,6 +137,10 @@ describe('after the right picture (S1)', () => {
     await p.tap();
     await p.run(400);
     await p.tap();
+    // Nor does a wrong one: no wiggle on a finished pause.
+    await p.tapWrong();
+    await p.run(50);
+    expect(p.host.querySelector('.wiggle')).toBeNull();
     await p.run(2000);
     expect(p.answered.mock.calls[0]![1]).toBe(500);
   });
