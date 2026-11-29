@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -193,5 +193,43 @@ describe('reading stdin cannot hang', () => {
     stream.end();
     await vi.advanceTimersByTimeAsync(0);
     await expect(read).resolves.toBe('+a\n+b\n+c\n');
+  });
+});
+
+// The CI step itself, run as GitHub runs it (bash -e), in a made-up repository.
+describe('the workflow’s private-id step', () => {
+  const step = /- name: No private ids in the PR\n(?:.*\n)*? +run: \|\n((?: {10}.*\n)+)/.exec(readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8'))![1]!;
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ids-step-')));
+  const env = { PATH: process.env.PATH ?? '', HOME: dir, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@example.com', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@example.com', MQ_PRIVATE_NAMES: join(dir, 'names.txt') };
+  const sh = (cmd: string) => spawnSync('bash', ['-e', '-c', cmd], { cwd: dir, encoding: 'utf8', env, timeout: 20_000 });
+  mkdirSync(join(dir, 'scripts'));
+  copyFileSync(new URL('./check-private-ids.mjs', import.meta.url), join(dir, 'scripts/check-private-ids.mjs'));
+  writeFileSync(join(dir, 'scripts/private-id-hashes.txt'), `${hashToken('zorblat')}  first name\n`);
+  writeFileSync(join(dir, 'names.txt'), 'Quixa\n');
+  const made = sh(
+    [
+      'git init -q -b main . && git add -A && git commit -qm base && git update-ref refs/remotes/origin/main HEAD',
+      // A base with no shared history: `git diff base...HEAD` fails, and `git log base..HEAD` still works.
+      'git update-ref refs/remotes/origin/unrelated "$(git commit-tree -m other "$(git mktree </dev/null)")"',
+      'echo "a clean line" > a.txt && git add a.txt && git commit -qm "a clean change"',
+    ].join(' && '),
+  );
+  const run = (base: string) => sh(step.replace('${{ github.base_ref }}', base));
+
+  it('passes a clean change', () => {
+    expect([made.status, run('main').status]).toEqual([0, 0]);
+  });
+  it('fails when git log fails, so no commit message goes unscanned in silence', () => {
+    mkdirSync(join(dir, 'bin'), { recursive: true });
+    // A git whose `log` fails and whose other commands work.
+    writeFileSync(join(dir, 'bin/git'), `#!/bin/sh\n[ "$1" = log ] && { echo "fatal: made-up log failure" >&2; exit 128; }\nexec ${sh('command -v git').stdout.trim()} "$@"\n`, { mode: 0o755 });
+    const r = sh(`export PATH="${join(dir, 'bin')}:$PATH"\n${step.replace('${{ github.base_ref }}', 'main')}`);
+    expect(r.stderr).toContain('made-up log failure');
+    expect(r.status).not.toBe(0);
+  });
+  it.each(['unrelated', 'no-such-branch'])('fails when git cannot diff against %s', (base) => {
+    const r = run(base);
+    expect(r.stderr).toMatch(/fatal:/);
+    expect(r.status).not.toBe(0);
   });
 });

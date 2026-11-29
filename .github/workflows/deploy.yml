@@ -23,8 +23,10 @@ jobs:
       - name: No private ids in the PR
         if: github.event_name == 'pull_request'
         run: |
+          # A git command that fails must fail the step: what it did not print was not scanned.
+          set -o pipefail
           base="origin/${{ github.base_ref }}"
-          { git diff --unified=0 "$base...HEAD"; git log --format=%B "$base..HEAD" | sed 's/^/+/'; } | node scripts/check-private-ids.mjs
+          { git diff --unified=0 "$base...HEAD" && git log --format=%B "$base..HEAD" | sed 's/^/+/'; } | node scripts/check-private-ids.mjs
       - run: npm ci
       # functions/test/clientip.test.ts imports functions/src/core.ts, which needs the functions deps.
       - run: npm ci --prefix functions
