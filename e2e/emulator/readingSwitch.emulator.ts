@@ -28,7 +28,6 @@ test('a grown-up turns Reading on and sets the caps, and the player’s Reading 
   // Reading signs in by username (signin2 on). Math Quest's grown-up door below is the legacy title (signin2 off). Each
   // part sets its own mode, so no earlier spec decides it.
   const openReading = async () => {
-    await setSignin2(true);
     await reading.goto(READING);
     await reading.getByLabel('Your username').or(reading.getByTestId('tile')).first().waitFor({ timeout: 20_000 });
     if (await reading.getByTestId('tile').count()) await reading.getByTestId('tile').click();
@@ -42,7 +41,6 @@ test('a grown-up turns Reading on and sets the caps, and the player’s Reading 
   await expect(reading.getByTestId('locked')).toBeVisible({ timeout: 20_000 });
 
   // The grown-up signs in as the seeded account, through the Auth emulator's popup.
-  await setSignin2(false);
   await page.goto('/');
   await page.getByTestId('title-grownups').click();
   const popupPromise = page.waitForEvent('popup');
