@@ -59,7 +59,6 @@ export async function createPlay(repo: ReadingRepo, kidId: string, opts: PlayOpt
       sessionPauses++;
       quietly(sync.record(wordId, result, at));
       const gems = tapBase(result.outcome);
-      // The event holds the gems of the table; the day's cap is applied when the award is paid.
       session = addEvent(session, { ts: at, bookId, wordId, ladderStep, promptToTapMs: result.outcome === 'noTap' ? null : promptToTapMs, outcome: result.outcome, gems }, () => crypto.randomUUID());
       quietly(repo.appendEvents(kidId, session));
       return award({ id: crypto.randomUUID(), kind: 'tap', base: gems });
