@@ -15,6 +15,8 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${LANDING_PORT}`,
+    // A failed test keeps its trace in the HTML report that the CI job uploads.
+    trace: 'retain-on-failure',
     viewport: { width: 1024, height: 768 },
     hasTouch: true,
     userAgent:

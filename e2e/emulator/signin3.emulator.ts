@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { AUTH, FN, FS, OWNER, PIP, PROJECT, call, devices, fields, seedFamily, setSignin2 } from './seedSignin2';
+import { parentSignIn as popupSignIn } from './parentSignIn';
 
 /**
  * L3 against the real server: the Auth, Firestore and Functions emulators (project demo-e2e) and a dev server in firestore mode.
@@ -118,20 +119,7 @@ const KID = { id: 'kidlegacy00000000004', name: 'Fixture Gamma', pin: '2468' };
 async function parentSignIn(page: Page): Promise<{ uid: string; token: string }> {
   await clearEmulators();
   await setSignin2(true);
-  await page.goto('/');
-  await page.getByTestId('door-grownups').click();
-  const popupPromise = page.waitForEvent('popup');
-  await page.getByRole('button', { name: /sign in with google/i }).click();
-  const popup = await popupPromise;
-  await popup.waitForLoadState('domcontentloaded');
-  const auto = popup.getByRole('button', { name: /auto-generate/i });
-  await expect(async () => {
-    if (!(await auto.isVisible())) await popup.getByText(/add new account/i).click({ timeout: 1_500 });
-    await expect(auto).toBeVisible({ timeout: 1_500 });
-  }).toPass({ timeout: 20_000 });
-  await auto.click();
-  await popup.getByRole('button', { name: /sign in with google/i }).click();
-  await expect(page.getByRole('heading', { name: 'Make a Grown-up PIN' })).toBeVisible({ timeout: 20_000 });
+  await popupSignIn(page, { door: 'door-grownups', heading: 'Make a Grown-up PIN' });
   const acct = await parentAccount();
   const token = await tokenFor(acct);
   await patch(`families/${acct.uid}`, { pinHash: createHash('sha256').update(`mathquest:${acct.uid}:${GROWN_PIN}`).digest('hex'), createdAt: 1 });

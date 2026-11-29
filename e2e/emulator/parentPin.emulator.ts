@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
+import { parentSignIn as popupSignIn } from './parentSignIn';
 
 /**
  * The Grown-up PIN is checked on the server. A wrong PIN is refused and 5 wrong tries lock it; a right PIN moves an old browser-made
@@ -76,21 +77,7 @@ async function tryPin(page: Page, pin: string) {
 /** Signs in through the Auth emulator's fake Google popup (an auto-generated, made-up identity), seeds that family, and reloads. */
 async function parentSignIn(page: Page, seed: boolean) {
   await clearEmulators();
-  await page.goto('/');
-  await page.getByTestId('title-grownups').click();
-  const popupPromise = page.waitForEvent('popup');
-  await page.getByRole('button', { name: /sign in with google/i }).click();
-  const popup = await popupPromise;
-  await popup.waitForLoadState('domcontentloaded');
-  // The widget can open on its account list or straight on the form. Click through to the form either way.
-  const auto = popup.getByRole('button', { name: /auto-generate/i });
-  await expect(async () => {
-    if (!(await auto.isVisible())) await popup.getByText(/add new account/i).click({ timeout: 1_500 });
-    await expect(auto).toBeVisible({ timeout: 1_500 });
-  }).toPass({ timeout: 20_000 });
-  await auto.click();
-  await popup.getByRole('button', { name: /sign in with google/i }).click();
-  await expect(page.getByRole('heading', { name: 'Make a Grown-up PIN' })).toBeVisible({ timeout: 20_000 });
+  await popupSignIn(page, { door: 'title-grownups', heading: 'Make a Grown-up PIN' });
   if (!seed) return;
   await seedFamily(await parentUid());
   await page.reload();
