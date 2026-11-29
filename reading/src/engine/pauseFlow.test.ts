@@ -31,16 +31,21 @@ describe('the pause', () => {
     for (const s of [startPause(), dimEnded(wrong()), tap(startPause(), true)]) expect(dimEnded(s)).toBe(s);
   });
 
-  it('a hint makes the pause after help, in ask, dim and again', () => {
-    for (const s of [startPause(), wrong(), dimEnded(wrong())]) expect(hint(s)).toMatchObject({ phase: s.phase, hints: 1 });
+  it('a hint makes the pause after help, in ask and again', () => {
+    for (const s of [startPause(), dimEnded(wrong())]) expect(hint(s)).toMatchObject({ phase: s.phase, hints: 1 });
     expect(tap(hint(startPause()), true)).toMatchObject({ outcome: 'afterHelp', unpromptedError: false });
     expect(tap(hint(hint(startPause())), true).outcome).toBe('afterHelp');
   });
 
   it('a wrong tap after a hint is no unprompted error, and one before a hint stays one', () => {
     expect(tap(hint(startPause()), false)).toMatchObject({ phase: 'dim', wrong: 1, unpromptedError: false });
-    expect(tap(dimEnded(hint(wrong())), true)).toMatchObject({ outcome: 'afterHelp', unpromptedError: true });
-    expect(tap(dimEnded(hint(wrong())), false).unpromptedError).toBe(true);
+    expect(tap(hint(dimEnded(wrong())), true)).toMatchObject({ outcome: 'afterHelp', unpromptedError: true });
+    expect(tap(hint(dimEnded(wrong())), false).unpromptedError).toBe(true);
+  });
+
+  it('takes no hint during the dim', () => {
+    const s = wrong();
+    expect(hint(s)).toBe(s);
   });
 
   it('a finished pause takes no tap and no hint', () => {

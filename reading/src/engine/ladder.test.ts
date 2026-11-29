@@ -44,8 +44,7 @@ describe('the ladder', () => {
   it('is clean on a first try alone, at every step: a pause with a hint never is', () => {
     const hinted = ([0, 1, 2, 3, 4] as const).map((ladderStep) => {
       let card = atStep(ladderStep);
-      // The old pause marked a right tap after help this way; it counts for nothing now.
-      for (const day of [1, 2]) card = applyPause(card, { outcome: 'afterHelp', unpromptedError: false, helpedFirstTap: true } as never, undefined, at(day)).card;
+      for (const day of [1, 2]) card = applyPause(card, { outcome: 'afterHelp', unpromptedError: false }, undefined, at(day)).card;
       return [card.ladderStep, card.cleanSessionsAtStep, card.learned, card.stats.afterHelp];
     });
     expect(hinted).toEqual([0, 1, 2, 3, 4].map((step) => [step, 0, false, 2]));

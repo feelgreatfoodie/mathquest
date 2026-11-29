@@ -71,7 +71,7 @@ export function Pause({ before, token, gems, waiting: queued, onAnswer, onDone }
   const stopHint = useRef<() => void>(() => undefined);
   const presses = useRef(0);
   const press = () => {
-    if (state.phase === 'done') return;
+    if (state.phase === 'done' || state.phase === 'dim') return;
     // The first press sounds the first letter, each later one the whole word letter by letter.
     const count = presses.current++ ? Infinity : 1;
     setState(hint);
@@ -177,7 +177,7 @@ export function Pause({ before, token, gems, waiting: queued, onAnswer, onDone }
       {/* The room is held from the start, so nothing moves when the button shows. */}
       <div className="hint-slot">
         {hintShown && !finished ? (
-          <button type="button" className="hint" aria-label="Hint" onClick={press}>
+          <button type="button" className={`hint ${dimmed ? 'dim' : ''}`} aria-label="Hint" aria-disabled={dimmed || undefined} onClick={press}>
             ?
           </button>
         ) : null}

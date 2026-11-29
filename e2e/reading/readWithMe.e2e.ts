@@ -195,6 +195,7 @@ for (const size of SIZES) {
     await shoot(page, 'pause-hint');
     await wrong(page);
     await expect(page.locator('.choice.dim')).toHaveCount(3);
+    await expect(hintButton(page)).toHaveAttribute('aria-disabled', 'true');
     await fits(page, 'pause-dim', size);
     await shoot(page, 'pause-dim');
   });

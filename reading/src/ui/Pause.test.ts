@@ -99,6 +99,7 @@ async function open(wordId = 'w-run') {
   };
 }
 
+const act = async (fn: () => void) => (await import('react')).act(async () => fn());
 const spoken = () => log.filter((l) => l.startsWith('speak:'));
 const played = () => log.filter((l) => l.startsWith('play:'));
 const naming = (word: string) => spoken().filter((l) => new RegExp(`\\b${word}\\b`, 'i').test(l));
@@ -155,6 +156,25 @@ describe('a wrong tap', () => {
     expect(p.result()).toEqual({ outcome: 'afterTryAgain', unpromptedError: true });
   });
 
+  it('gives no new wiggle for a tap in the dim, and a right tap in it changes nothing', async () => {
+    const p = await open();
+    const wiggling = () => [...p.host.querySelectorAll('.wiggle')].map((e) => e.getAttribute('data-word'));
+    const others = () => [...p.host.querySelectorAll<HTMLButtonElement>('[data-testid="choice"]:not([data-word="run"])')];
+    const [first, second] = others();
+    await act(() => first!.click());
+    await p.run(20);
+    await act(() => second!.click());
+    await p.run(20);
+    expect(wiggling()).toEqual([first!.getAttribute('data-word')]);
+    await p.run(500);
+    await p.right();
+    await p.run(20);
+    expect([p.phase(), p.answered.mock.calls.length, wiggling()]).toEqual(['dim', 0, [first!.getAttribute('data-word')]]);
+    await p.run(2000);
+    await p.right();
+    expect(p.answered.mock.calls[0]![1]).toBe(2560);
+  });
+
   it('a second one dims and says "Try again!" again', async () => {
     const p = await open();
     await p.wrong();
@@ -167,6 +187,46 @@ describe('a wrong tap', () => {
 });
 
 describe('the "?" button', () => {
+  it('ignores a press during the dim, which counts as no press', async () => {
+    manifest = { r: 'r.mp3', u: 'u.mp3', n: 'n.mp3' };
+    const p = await open();
+    await p.run(31_000);
+    await p.wrong();
+    expect(p.hintButton()!.getAttribute('aria-disabled')).toBe('true');
+    expect(p.hintButton()!.className).toContain('dim');
+    expect(p.hintButton()!.hasAttribute('disabled')).toBe(false);
+    await p.press();
+    await p.run(1000);
+    expect([p.lit(), played()]).toEqual(['', []]);
+    await p.run(1100);
+    expect(spoken()).toEqual(['speak:Try again!']);
+    expect(p.hintButton()!.hasAttribute('aria-disabled')).toBe(false);
+    // The next press is the first one: the first letter only.
+    await p.press();
+    await p.run(5000);
+    expect(played()).toEqual(['play:/sounds/r.mp3']);
+    await p.right();
+    expect(p.result()).toEqual({ outcome: 'afterHelp', unpromptedError: true });
+  });
+
+  it('a press in the dim alone leaves the pause unhinted', async () => {
+    const p = await open();
+    await p.run(31_000);
+    await p.wrong();
+    await p.press();
+    await p.run(2100);
+    await p.right();
+    expect(p.result()!.outcome).toBe('afterTryAgain');
+  });
+
+  it('shows at 30 s even when that is during a dim', async () => {
+    const p = await open();
+    await p.run(29_000);
+    await p.wrong();
+    await p.run(1500);
+    expect([p.phase(), p.hintButton() !== null]).toEqual(['dim', true]);
+  });
+
   it.each([false, true])('is absent at 29 s and there at 31 s (a wrong tap at 20 s: %s)', async (tapped) => {
     const p = await open();
     expect(p.host.querySelector('.hint-slot')).not.toBeNull();
@@ -246,9 +306,10 @@ describe('the "?" button', () => {
     manifest = { r: 'r.mp3', u: 'u.mp3', n: 'n.mp3' };
     const p = await open();
     await p.run(31_000);
+    await p.press();
+    await p.press();
+    // The dim leaves the running hint going; "Try again!" at its end stops it.
     if (line === 'speak:Try again!') await p.wrong();
-    await p.press();
-    await p.press();
     await p.run(100);
     log.length = 0;
     if (line === 'speak:You read run!') await p.right();

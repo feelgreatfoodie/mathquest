@@ -22,4 +22,5 @@ export function tap(s: PauseState, right: boolean): PauseState {
 
 export const dimEnded = (s: PauseState): PauseState => (s.phase === 'dim' ? { ...s, phase: 'again' } : s);
 
-export const hint = (s: PauseState): PauseState => (s.phase === 'done' ? s : { ...s, hints: s.hints + 1 });
+/** No hint during the dim: "Try again!" at its end would cut it off. */
+export const hint = (s: PauseState): PauseState => (s.phase === 'dim' || s.phase === 'done' ? s : { ...s, hints: s.hints + 1 });
