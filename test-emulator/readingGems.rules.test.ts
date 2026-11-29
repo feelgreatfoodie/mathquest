@@ -16,8 +16,10 @@ const SIB = 'kidpip0002';
 const KID_PATH = `families/${FAM}/kids/${KID}`;
 const STATE = `${KID_PATH}/reading/state`;
 const ACCESS = `${KID_PATH}/reading/access`;
-const NOW = new Date(2026, 10, 28, 17).getTime();
+// The real clock: the rules take a day within 1 of the server's.
+const NOW = Date.now();
 const TODAY = dayKey(NOW);
+const YESTERDAY = dayKey(NOW - 86_400_000);
 // A game with a field today's code does not know, and Math Quest's own throttle count.
 const GAME = { xp: 300, gems: 42, streakDays: 1, lastPlayedDay: null, bestCombo: 2, heroes: ['knight'], hero: 'knight', gemsEarnedToday: 7, gemsDay: TODAY, someLaterField: { a: 1 } };
 
@@ -135,7 +137,7 @@ describe('the gem transaction', () => {
   });
 
   it('starts the count at 0 on a new day', async () => {
-    await seed(STATE, { readingGemsToday: { date: '2026-11-27', earned: 90 }, reads: {}, recentAwardIds: [], updatedAt: Timestamp.fromMillis(1) });
+    await seed(STATE, { readingGemsToday: { date: YESTERDAY, earned: 90 }, reads: {}, recentAwardIds: [], updatedAt: Timestamp.fromMillis(1) });
     expect(await repo().award(KID, tap('a-1'))).toBe(2);
     expect(await today()).toEqual({ date: TODAY, earned: 2 });
   });

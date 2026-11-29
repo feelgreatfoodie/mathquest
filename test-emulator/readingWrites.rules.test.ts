@@ -30,8 +30,10 @@ const STATE = `${BASE}/reading/state`;
 const SETTINGS = `${BASE}/reading/settings`;
 const SESSION = `${BASE}/readingSessions/s-1`;
 
+/** The rules take a day within 1 of the server's, so the days here are counted from the real clock. */
+const utcDay = (offset = 0) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 const state = (over: Record<string, unknown> = {}) => ({
-  readingGemsToday: { date: '2026-11-28', earned: 4 },
+  readingGemsToday: { date: utcDay(), earned: 4 },
   reads: {},
   recentAwardIds: ['a-1'],
   updatedAt: serverTimestamp(),
@@ -95,11 +97,11 @@ describe('reading/state', () => {
     const ids = Array.from({ length: 10 }, (_, i) => `id_${i}-${'x'.repeat(34)}`);
     const reads = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`book-${i}`, i]));
     await assertSucceeds(setDoc(doc(kid(), STATE), state({ recentAwardIds: ids, reads })));
-    for (const earned of [0, 1000]) await assertSucceeds(setDoc(doc(kid(), STATE), state({ readingGemsToday: { date: '2026-11-28', earned } })));
+    for (const earned of [0, 1000]) await assertSucceeds(setDoc(doc(kid(), STATE), state({ readingGemsToday: { date: utcDay(), earned } })));
   });
 
   it('refuses bad shapes', async () => {
-    const today = (o: object) => ({ readingGemsToday: { date: '2026-11-28', earned: 4, ...o } });
+    const today = (o: object) => ({ readingGemsToday: { date: utcDay(), earned: 4, ...o } });
     const ids = (n: number) => Array.from({ length: n }, (_, i) => `a-${i}`);
     const bad: Record<string, Record<string, unknown>> = {
       'extra key': state({ extra: 1 }),
@@ -109,7 +111,7 @@ describe('reading/state', () => {
       'no updatedAt': without(state(), 'updatedAt'),
       'a client time': state({ updatedAt: Timestamp.fromMillis(5) }),
       'extra key today': state(today({ extra: 1 })),
-      'no earned': state({ readingGemsToday: { date: '2026-11-28' } }),
+      'no earned': state({ readingGemsToday: { date: utcDay() } }),
       'today not a map': state({ readingGemsToday: 4 }),
       'bad date': state(today({ date: '11/28/2026' })),
       'date not a string': state(today({ date: 20261128 })),

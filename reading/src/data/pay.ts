@@ -20,12 +20,20 @@ export interface StoredState {
 export const EMPTY_STATE: StoredState = { readingGemsToday: { date: '', earned: 0 }, reads: {}, recentAwardIds: [] };
 
 /**
+ * The day an award counts against: the stored day when it is later than the device's (both YYYY-MM-DD), so a device clock
+ * set back never resets the cap, as in Math Quest (src/engine/game.ts). The rules hold the stored day within 1 day of the
+ * server's (readingDayOk).
+ */
+export const capDay = (storedDay: string, today: string): string => (storedDay > today ? storedDay : today);
+
+/**
  * What paying an award does to the stored state, or null when it was already paid. `today` is the day it is paid, so a late
  * award counts against today and never moves the date back.
  */
 export function pay(state: StoredState, award: Award, caps: Caps, today: string): { gems: number; next: StoredState } | null {
   if (state.recentAwardIds.includes(award.id)) return null;
-  const earned = state.readingGemsToday.date === today ? state.readingGemsToday.earned : 0;
+  const day = capDay(state.readingGemsToday.date, today);
+  const earned = state.readingGemsToday.date === day ? state.readingGemsToday.earned : 0;
   const gems = capped(award.base, award.kind, earned, caps);
   const reads = { ...state.reads };
   const book = award.kind === 'chest' ? award.bookId : undefined;
@@ -33,7 +41,7 @@ export function pay(state: StoredState, award: Award, caps: Caps, today: string)
   return {
     gems,
     next: {
-      readingGemsToday: { date: today, earned: Math.min(EARNED_MAX, earned + gems) },
+      readingGemsToday: { date: day, earned: Math.min(EARNED_MAX, earned + gems) },
       reads,
       recentAwardIds: [...state.recentAwardIds, award.id].slice(-RECENT_AWARD_IDS),
     },

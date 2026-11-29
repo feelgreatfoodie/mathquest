@@ -63,6 +63,15 @@ service cloud.firestore {
       return ids.size() <= i || readingIdOk(ids[i]);
     }
 
+    // The day in reading/state is within 1 day of the server's, so a device a time zone ahead or behind passes and a wrong
+    // clock does not store a day that would stop the gems for long. A string that is not a real date is an error in
+    // timestamp.date, which denies.
+    function readingDayOk(day) {
+      let parts = day.split('-');
+      let at = timestamp.date(int(parts[0]), int(parts[1]), int(parts[2]));
+      return at >= request.time.date() - duration.value(1, 'd') && at <= request.time.date() + duration.value(1, 'd');
+    }
+
     // reading/state: today's gem count, books finished and the last 10 award ids. `reads` is bounded by size only.
     function readingStateOk() {
       let d = request.resource.data;
@@ -71,7 +80,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['readingGemsToday', 'reads', 'recentAwardIds', 'updatedAt'])
         && d.keys().hasAll(['readingGemsToday', 'reads', 'recentAwardIds', 'updatedAt'])
         && today is map && today.keys().hasOnly(['date', 'earned']) && today.keys().hasAll(['date', 'earned'])
-        && today.date is string && today.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && today.date is string && today.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && readingDayOk(today.date)
         && today.earned is int && today.earned >= 0 && today.earned <= 1000
         && d.reads is map && d.reads.size() <= 20
         && ids is list && ids.size() <= 10

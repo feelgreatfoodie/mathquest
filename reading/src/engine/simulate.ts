@@ -19,7 +19,7 @@ export interface Climb {
  * the right picture: with null he taps at step time, always in time. A tap after the step's wait is after help. At step 0 the
  * narrator speaks first, so a right tap is a first try.
  */
-export function simulate(sessions: number, tapMs: number | null, perDay: number): Climb {
+export function simulate(sessions: number, tapMs: number | null, perDay: number, plan: typeof planPauses = planPauses): Climb {
   const cards: Record<string, ReadingCard> = {};
   const books = Object.values(BOOKS);
   const learned: number[] = [];
@@ -29,7 +29,7 @@ export function simulate(sessions: number, tapMs: number | null, perDay: number)
     const marks: Record<string, SessionMark | undefined> = {};
     let made = 0;
     const today = Array.from({ length: perDay }, (_, i) => books[(s * perDay + i) % books.length]!);
-    for (const book of today) for (const p of planPauses(book, cards, made)) {
+    for (const book of today) for (const p of plan(book, cards, made)) {
       made++;
       const card = cards[p.wordId] ?? newCard(p.wordId, now);
       const inTime = tapMs === null || card.ladderStep === 0 || tapMs <= STEP_WAITS_MS[card.ladderStep];

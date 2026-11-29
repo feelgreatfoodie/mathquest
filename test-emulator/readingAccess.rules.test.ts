@@ -92,7 +92,7 @@ describe('reading/access', () => {
 
 describe('every other reading doc', () => {
   const OTHER = `families/${FAM}/kids/${KID}/reading/other`;
-  const stateDoc = () => ({ readingGemsToday: { date: '2026-11-28', earned: 0 }, reads: {}, recentAwardIds: [], updatedAt: serverTimestamp() });
+  const stateDoc = () => ({ readingGemsToday: { date: new Date().toISOString().slice(0, 10), earned: 0 }, reads: {}, recentAwardIds: [], updatedAt: serverTimestamp() });
 
   it('is closed to the parent and the kid, read and write, and reading/ cannot be listed', async () => {
     await seed(ACCESS, good());
