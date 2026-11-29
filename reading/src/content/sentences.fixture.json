@@ -1,0 +1,35 @@
+{
+ "01-rex-can-hop": {
+  "title": "Rex Can Hop",
+  "sentences": [
+   "I am Rex.",
+   "Rex is big.",
+   "Rex can run.",
+   "Rex can hop.",
+   "Rex sat on a log.",
+   "Rex had a nap."
+  ]
+ },
+ "02-max-can-kick": {
+  "title": "Max Can Kick",
+  "sentences": [
+   "Max is a pup.",
+   "Max can run.",
+   "Max can kick.",
+   "Kick, Max, kick!",
+   "It is in the net!",
+   "Max got a hug."
+  ]
+ },
+ "09-hop-kip-hop": {
+  "title": "Hop, Kip, Hop!",
+  "sentences": [
+   "Kip is a fox.",
+   "Kip can hop on a box.",
+   "Kip got a red gem.",
+   "Yuk! A bad bat!",
+   "Hop, Kip, hop!",
+   "Kip got ten gems!"
+  ]
+ }
+}

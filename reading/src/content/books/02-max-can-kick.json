@@ -1,0 +1,149 @@
+{
+ "id": "02-max-can-kick",
+ "title": "Max Can Kick",
+ "stage": 0,
+ "cover": {
+  "art": "02-max-can-kick-p3.svg",
+  "villainLine": "Dr. Snooze says: stop the ball. Zzz!"
+ },
+ "pages": [
+  {
+   "art": "02-max-can-kick-p1.svg",
+   "tokens": [
+    {
+     "text": "Max"
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "pup.",
+     "wordId": "w-pup",
+     "pausable": true,
+     "distractors": [
+      "w-cat",
+      "w-pig"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "02-max-can-kick-p2.svg",
+   "tokens": [
+    {
+     "text": "Max"
+    },
+    {
+     "text": "can"
+    },
+    {
+     "text": "run.",
+     "wordId": "w-run",
+     "pausable": true,
+     "distractors": [
+      "w-nap",
+      "w-hug"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "02-max-can-kick-p3.svg",
+   "tokens": [
+    {
+     "text": "Max"
+    },
+    {
+     "text": "can"
+    },
+    {
+     "text": "kick.",
+     "wordId": "w-kick",
+     "pausable": true,
+     "distractors": [
+      "w-hug",
+      "w-nap"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "02-max-can-kick-p4.svg",
+   "tokens": [
+    {
+     "text": "Kick,",
+     "wordId": "w-kick",
+     "pausable": true,
+     "distractors": [
+      "w-run",
+      "w-hop"
+     ]
+    },
+    {
+     "text": "Max,"
+    },
+    {
+     "text": "kick!",
+     "wordId": "w-kick",
+     "pausable": true,
+     "distractors": [
+      "w-run",
+      "w-hop"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "02-max-can-kick-p5.svg",
+   "tokens": [
+    {
+     "text": "It"
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "in"
+    },
+    {
+     "text": "the"
+    },
+    {
+     "text": "net!",
+     "wordId": "w-net",
+     "pausable": true,
+     "distractors": [
+      "w-box",
+      "w-bag"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "02-max-can-kick-p6.svg",
+   "tokens": [
+    {
+     "text": "Max"
+    },
+    {
+     "text": "got"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "hug.",
+     "wordId": "w-hug",
+     "pausable": true,
+     "distractors": [
+      "w-nap",
+      "w-hat"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,78 @@
+{
+ "w-run": {
+  "kind": "emoji",
+  "value": "🏃"
+ },
+ "w-hop": {
+  "kind": "emoji",
+  "value": "🦘"
+ },
+ "w-log": {
+  "kind": "emoji",
+  "value": "🪵"
+ },
+ "w-nap": {
+  "kind": "emoji",
+  "value": "😴"
+ },
+ "w-pup": {
+  "kind": "emoji",
+  "value": "🐶"
+ },
+ "w-kick": {
+  "kind": "emoji",
+  "value": "🦵"
+ },
+ "w-net": {
+  "kind": "emoji",
+  "value": "🥅"
+ },
+ "w-hug": {
+  "kind": "emoji",
+  "value": "🤗"
+ },
+ "w-fox": {
+  "kind": "emoji",
+  "value": "🦊"
+ },
+ "w-box": {
+  "kind": "emoji",
+  "value": "📦"
+ },
+ "w-gem": {
+  "kind": "emoji",
+  "value": "💎"
+ },
+ "w-bat": {
+  "kind": "emoji",
+  "value": "🦇"
+ },
+ "w-bus": {
+  "kind": "emoji",
+  "value": "🚌"
+ },
+ "w-cat": {
+  "kind": "emoji",
+  "value": "🐱"
+ },
+ "w-pig": {
+  "kind": "emoji",
+  "value": "🐷"
+ },
+ "w-bun": {
+  "kind": "emoji",
+  "value": "🍞"
+ },
+ "w-bag": {
+  "kind": "emoji",
+  "value": "👜"
+ },
+ "w-hat": {
+  "kind": "emoji",
+  "value": "🎩"
+ },
+ "w-nut": {
+  "kind": "emoji",
+  "value": "🥜"
+ }
+}
