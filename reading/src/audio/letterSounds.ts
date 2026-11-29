@@ -1,10 +1,11 @@
 // Letter-sound clips (plan D12). reading/public/sounds/manifest.json maps a letter or digraph to a file. No manifest and no
-// file are normal: the letters then light in silence and the voice says the whole word. Never ask the child to sound out.
+// file are normal: the letters then light in silence. The sounds are never blended and no voice says the word: the child does.
 
 export type Sounds = Record<string, string>;
 const DIGRAPHS = ['sh', 'ch', 'th', 'ck'];
-/** About 0.4 s a letter. */
-export const LETTER_MS = 400;
+/** Each sound: lit for 1 s, then 0.4 s dark before the next. */
+export const LIT_MS = 1000;
+export const DARK_MS = 400;
 
 const MANIFEST_MS = 1000;
 
@@ -40,19 +41,22 @@ export interface SpellOut {
   /** The segment to light, or -1 for none. */
   light: (index: number) => void;
   play: (file: string) => Promise<void>;
-  say: (word: string) => Promise<unknown>;
   wait: (ms: number) => Promise<void>;
 }
 
-/** `cancelled` is asked before every light, clip and say: once the child has answered, nothing more happens. */
-export async function spell(word: string, sounds: Sounds, out: SpellOut, cancelled: () => boolean = () => false): Promise<void> {
-  for (const [i, part] of segments(word).entries()) {
+/**
+ * Sounds the first `count` segments in turn. `cancelled` is asked before every light and clip: once it is true, nothing more
+ * happens.
+ */
+export async function spell(word: string, sounds: Sounds, out: SpellOut, count = Infinity, cancelled: () => boolean = () => false): Promise<void> {
+  const parts = segments(word).slice(0, count);
+  for (const [i, part] of parts.entries()) {
+    if (i) await out.wait(DARK_MS);
     if (cancelled()) return;
     out.light(i);
     const file = sounds[part];
-    await Promise.all([out.wait(LETTER_MS), file ? out.play(file).catch(() => undefined) : undefined]);
+    await Promise.all([out.wait(LIT_MS), file ? out.play(file).catch(() => undefined) : undefined]);
+    if (cancelled()) return;
+    out.light(-1);
   }
-  if (cancelled()) return;
-  out.light(-1);
-  await out.say(word);
 }

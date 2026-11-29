@@ -14,7 +14,7 @@ export interface ReadingCaps {
 /** One kid's Reading Quest switch and caps, as Grown-ups shows them. */
 export type ReadingSetup = ReadingCaps & { on: boolean };
 /** The caps with no reading/settings doc. Reading holds the same numbers (reading/src/engine/constants.ts; a test keeps them equal). */
-export const READING_DEFAULT_CAPS: ReadingCaps = { fullRate: 60, halfRate: 100 };
+export const READING_DEFAULT_CAPS: ReadingCaps = { fullRate: 15, halfRate: 30 };
 
 /** Storage boundary. Firestore in production; localStorage for offline demos and dev. */
 export interface Repo {

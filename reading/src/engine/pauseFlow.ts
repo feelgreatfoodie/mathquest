@@ -1,40 +1,25 @@
 import type { Outcome } from './cards';
-import type { LadderStep } from './constants';
 
-// One pause (PDR 4.6). `ask`: the child may tap. `again`: one wrong tap, "Try again!". `help`: the narrator has said the word
-// and the right picture glows.
+// One pause. `ask`: the child may tap. `dim`: after a wrong tap, no tap counts. `again`: "Try again!". The voice never says
+// the word before the right tap, and the pause waits with no time limit. A hint (the "?" button) makes the pause after help.
 
 export interface PauseState {
-  step: LadderStep;
-  phase: 'ask' | 'again' | 'help' | 'done';
+  phase: 'ask' | 'dim' | 'again' | 'done';
   wrong: number;
-  /** A wrong tap before any help. */
+  hints: number;
+  /** A wrong tap before any hint. */
   unpromptedError: boolean;
-  /** A wrong tap while the picture glowed. */
-  missedInHelp?: boolean;
-  /** The first tap came after the narrator's line and was right (ladder R4). */
-  helpedFirstTap?: boolean;
   outcome?: Outcome;
 }
 
-export const startPause = (step: LadderStep): PauseState => ({ step, phase: 'ask', wrong: 0, unpromptedError: false });
+export const startPause = (): PauseState => ({ phase: 'ask', wrong: 0, hints: 0, unpromptedError: false });
 
 export function tap(s: PauseState, right: boolean): PauseState {
-  if (s.phase === 'done') return s;
-  if (right) {
-    return {
-      ...s,
-      phase: 'done',
-      outcome: s.phase === 'help' ? 'afterHelp' : s.wrong ? 'afterTryAgain' : 'firstTry',
-      helpedFirstTap: s.phase === 'help' && !s.wrong && !s.missedInHelp,
-    };
-  }
-  if (s.phase === 'help') return { ...s, missedInHelp: true };
-  return { ...s, wrong: s.wrong + 1, unpromptedError: true, phase: s.wrong ? 'help' : 'again' };
+  if (s.phase === 'dim' || s.phase === 'done') return s;
+  if (right) return { ...s, phase: 'done', outcome: s.hints ? 'afterHelp' : s.wrong ? 'afterTryAgain' : 'firstTry' };
+  return { ...s, phase: 'dim', wrong: s.wrong + 1, unpromptedError: s.hints ? s.unpromptedError : true };
 }
 
-/** The ladder step's wait ran out. At step 0 the narrator spoke at once, so there is nothing to add. */
-export const stepEnded = (s: PauseState): PauseState => (s.step === 0 || s.phase === 'done' || s.phase === 'help' ? s : { ...s, phase: 'help' });
+export const dimEnded = (s: PauseState): PauseState => (s.phase === 'dim' ? { ...s, phase: 'again' } : s);
 
-/** The help wait ran out: the narrator taps it. */
-export const gaveUp = (s: PauseState): PauseState => (s.phase === 'done' ? s : { ...s, phase: 'done', outcome: 'noTap' });
+export const hint = (s: PauseState): PauseState => (s.phase === 'done' ? s : { ...s, hints: s.hints + 1 });

@@ -4,12 +4,13 @@ import { PICTURES, idWord, wordText, type Token } from '../content/books';
 import { burst } from '../audio/bursts';
 import { Wallet } from './Wallet';
 import { loadSounds, segments, spell, type Sounds } from '../audio/letterSounds';
-import { say } from '../audio/narrator';
-import { HELP_WAIT_MS, STEP_WAITS_MS, type LadderStep } from '../engine/constants';
+import { isMuted, say, stop } from '../audio/narrator';
+import { DIM_MS, HINT_AFTER_MS } from '../engine/constants';
 import type { PauseResult } from '../engine/ladder';
-import { gaveUp, startPause, stepEnded, tap, type PauseState } from '../engine/pauseFlow';
+import { dimEnded, hint, startPause, tap, type PauseState } from '../engine/pauseFlow';
 
-// The pause (PDR 4.6). No page art here: the art would show the answer. Never an X, red, a buzzer or a fail screen.
+// The pause (PDR 4.6). No page art here: the art would show the answer. Never an X, red, a buzzer or a fail screen. The voice
+// never says the word before the right tap: the child reads it, with letter sounds from the "?" button if wanted.
 
 const AFTER_RIGHT_MS = 1200;
 /** How long the flying gems wait for the pay. Past it (offline) they match what is waiting. */
@@ -38,7 +39,6 @@ export function Picture({ wordId }: { wordId: string }) {
 interface Props {
   before: string[];
   token: Token;
-  step: LadderStep;
   /** The stored gem total, and the gems still waiting to be paid. */
   gems: number;
   waiting: number;
@@ -48,13 +48,14 @@ interface Props {
   onDone: () => void;
 }
 
-export function Pause({ before, token, step, gems, waiting: queued, onAnswer, onDone }: Props) {
+export function Pause({ before, token, gems, waiting: queued, onAnswer, onDone }: Props) {
   const word = wordText(token).toLowerCase();
   const wordId = token.wordId!;
   const choices = useMemo(() => shuffled([wordId, ...token.distractors!]), [wordId, token]);
-  const [state, setState] = useState<PauseState>(() => startPause(step));
+  const [state, setState] = useState<PauseState>(startPause);
   const [lit, setLit] = useState(-1);
   const [wiggle, setWiggle] = useState<string | null>(null);
+  const [hintShown, setHintShown] = useState(false);
   const opened = useRef(Date.now());
   const tapped = useRef<number | null>(null);
   const [paid, setPaid] = useState(false);
@@ -65,72 +66,65 @@ export function Pause({ before, token, step, gems, waiting: queued, onAnswer, on
   const answer = useRef(onAnswer);
   answer.current = onAnswer;
 
-  // The help that is running, as the function that stops it: the child's answer and the closing of the pause call it, so the
-  // narrator never talks over "You read ...!" or the next sentence.
-  const stopHelp = useRef<() => void>(() => undefined);
-  const model = () => {
-    stopHelp.current();
+  // The hint that is running, as the function that stops it. A new hint, "Try again!", "You read ...!" and the closing of the
+  // pause each call it, so two sounds never overlap.
+  const stopHint = useRef<() => void>(() => undefined);
+  const presses = useRef(0);
+  const press = () => {
+    if (state.phase === 'done') return;
+    // The first press sounds the first letter, each later one the whole word letter by letter.
+    const count = presses.current++ ? Infinity : 1;
+    setState(hint);
+    stopHint.current();
+    stop();
     let cancelled = false;
     let clip: HTMLAudioElement | null = null;
-    stopHelp.current = () => {
+    stopHint.current = () => {
       cancelled = true;
       clip?.pause();
       setLit(-1);
     };
-    const play = (file: string) => {
+    const play = async (file: string) => {
+      if (isMuted()) return;
       clip = new Audio(`/sounds/${file}`);
-      return clip.play();
+      await clip.play();
     };
     sounds ??= loadSounds();
-    void sounds.then((s) => spell(word, s, { light: setLit, play, say: (w) => say(['This', 'says', `${w}.`]), wait }, () => cancelled));
+    void sounds.then((s) => spell(word, s, { light: setLit, play, wait }, count, () => cancelled));
   };
 
   useEffect(() => {
     performance.mark('reading:pause-open');
     opened.current = Date.now();
-    // Step 0: the narrator says the word at once.
-    if (step === 0) model();
-    return () => stopHelp.current();
+    // Counted from the opening alone: no tap and no trip to the background starts it again.
+    const t = setTimeout(() => setHintShown(true), HINT_AFTER_MS);
+    return () => {
+      clearTimeout(t);
+      stopHint.current();
+    };
   }, []);
 
-  // The waits: the ladder step's, then the help wait. A wrong tap starts neither again.
-  const waiting = state.phase === 'ask' || state.phase === 'again';
   useEffect(() => {
-    if (!waiting) return;
-    if (step === 0) {
-      const t = setTimeout(() => setState((s) => ({ ...s, phase: s.phase === 'done' ? 'done' : 'help' })), HELP_WAIT_MS);
+    if (state.phase === 'dim') {
+      const t = setTimeout(() => setState(dimEnded), DIM_MS);
       return () => clearTimeout(t);
     }
-    const t = setTimeout(() => setState(stepEnded), STEP_WAITS_MS[step] - (Date.now() - opened.current));
-    return () => clearTimeout(t);
-  }, [waiting, step]);
-
-  useEffect(() => {
     if (state.phase === 'again') {
-      // At step 0 the help is running: it stops, and one sentence carries both, so neither cuts the other off.
-      if (step === 0) stopHelp.current();
-      void say(step === 0 ? ['Try', 'again!', 'This', 'says', `${word}.`] : ['Try', 'again!']);
-    }
-    if (state.phase === 'help') {
-      model();
-      const t = setTimeout(() => setState(gaveUp), HELP_WAIT_MS);
-      return () => clearTimeout(t);
+      stopHint.current();
+      void say(['Try', 'again!']);
     }
     if (state.phase !== 'done') return;
-    stopHelp.current();
-    const right = state.outcome !== 'noTap';
-    if (right) {
-      burst('pow');
-      burst('bark');
-    }
-    void say(right ? ['You', 'read', `${word}!`] : [word]);
+    stopHint.current();
+    burst('pow');
+    burst('bark');
+    void say(['You', 'read', `${word}!`]);
     atAnswer.current = { owed: gems + queued, at: Date.now() };
-    const paying = answer.current({ outcome: state.outcome!, unpromptedError: state.unpromptedError, helpedFirstTap: state.helpedFirstTap }, right ? tapped.current : null);
+    const paying = answer.current({ outcome: state.outcome!, unpromptedError: state.unpromptedError }, tapped.current);
     void Promise.race([Promise.resolve(paying).catch(() => undefined), wait(FLY_WAIT_MS)]).then(() => setPaid(true));
   }, [state.phase]);
 
   // As many gems fly as this answer added to the total and the waiting count: none when the day's cap paid nothing.
-  const flying = paid && state.outcome !== 'noTap' ? Math.min(MAX_FLYING, Math.max(0, gems + queued - atAnswer.current.owed)) : 0;
+  const flying = paid ? Math.min(MAX_FLYING, Math.max(0, gems + queued - atAnswer.current.owed)) : 0;
   useEffect(() => {
     if (!paid) return;
     const left = AFTER_RIGHT_MS - (Date.now() - atAnswer.current.at);
@@ -139,7 +133,7 @@ export function Pause({ before, token, step, gems, waiting: queued, onAnswer, on
   }, [paid]);
 
   const pick = (choice: string) => {
-    if (state.phase === 'done') return;
+    if (state.phase === 'done' || state.phase === 'dim') return;
     const right = choice === wordId;
     if (right) tapped.current = Date.now() - opened.current;
     else {
@@ -150,7 +144,8 @@ export function Pause({ before, token, step, gems, waiting: queued, onAnswer, on
   };
 
   const parts = segments(word);
-  const finished = state.phase === 'done' && state.outcome !== 'noTap';
+  const finished = state.phase === 'done';
+  const dimmed = state.phase === 'dim';
   return (
     <main className="screen pause" data-testid="pause" data-phase={state.phase}>
       <Wallet gems={gems} waiting={queued} />
@@ -159,7 +154,7 @@ export function Pause({ before, token, step, gems, waiting: queued, onAnswer, on
       </p>
       <div className="said">
         <p className="panel line" role="status">
-          {finished ? `You read ${word}!` : state.phase === 'help' ? `This says ${word}.` : state.phase === 'again' ? 'Try again!' : 'Tap the picture.'}
+          {finished ? `You read ${word}!` : state.phase === 'again' ? 'Try again!' : 'Tap the picture.'}
         </p>
         {finished ? <div className="pow" aria-hidden="true">POW!</div> : null}
       </div>
@@ -168,15 +163,24 @@ export function Pause({ before, token, step, gems, waiting: queued, onAnswer, on
           <button
             key={c}
             type="button"
-            className={`panel choice primary ${wiggle === c ? 'wiggle' : ''} ${(state.phase === 'help' || state.phase === 'done') && c === wordId ? 'glow' : ''}`}
+            className={`panel choice primary ${wiggle === c ? 'wiggle' : ''} ${dimmed ? 'dim' : ''} ${finished && c === wordId ? 'glow' : ''}`}
             data-testid="choice"
             data-word={idWord(c)}
             aria-label={`Picture ${choices.indexOf(c) + 1}`}
+            aria-disabled={dimmed || undefined}
             onClick={() => pick(c)}
           >
             <Picture wordId={c} />
           </button>
         ))}
+      </div>
+      {/* The room is held from the start, so nothing moves when the button shows. */}
+      <div className="hint-slot">
+        {hintShown && !finished ? (
+          <button type="button" className="hint" aria-label="Hint" onClick={press}>
+            ?
+          </button>
+        ) : null}
       </div>
       {Array.from({ length: flying }, (_, i) => (
         <span key={i} className="fly" aria-hidden="true" style={{ '--i': i } as CSSProperties}>

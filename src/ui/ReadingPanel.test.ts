@@ -90,5 +90,6 @@ describe('ReadingPanel', () => {
 
   it('shows the caps Reading uses with no settings doc', () => {
     expect(READING_DEFAULT_CAPS).toEqual(DEFAULT_CAPS);
+    expect(READING_DEFAULT_CAPS).toEqual({ fullRate: 15, halfRate: 30 });
   });
 });

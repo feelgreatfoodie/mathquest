@@ -1,8 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
-import { loadSounds, segments, spell } from './letterSounds';
+import { DARK_MS, LIT_MS, loadSounds, segments, spell } from './letterSounds';
 
 // Letter sounds with and without clips (plan D12). Made-up manifest.
 const res = (ok: boolean, body?: unknown) => (async () => ({ ok, json: async () => body })) as unknown as typeof fetch;
+
+/** Every light, clip and wait, in order. */
+function trace() {
+  const steps: string[] = [];
+  return {
+    steps,
+    out: {
+      light: (i: number) => void steps.push(`light ${i}`),
+      play: async (file: string) => {
+        steps.push(`play ${file}`);
+        if (file === 'o.mp3') throw new Error('missing file');
+      },
+      wait: async (ms: number) => void steps.push(`wait ${ms}`),
+    },
+  };
+}
 
 describe('letter sounds', () => {
   it('is empty with no manifest, a bad one, or no network', async () => {
@@ -28,13 +44,22 @@ describe('letter sounds', () => {
     expect([segments('kick'), segments('ship'), segments('hop')]).toEqual([['k', 'i', 'ck'], ['sh', 'i', 'p'], ['h', 'o', 'p']]);
   });
 
-  it('lights each letter in turn, plays only the clips there are, then says the word', async () => {
-    const lit: number[] = [];
-    const play = vi.fn(async (file: string) => (file === 'o.mp3' ? Promise.reject(new Error('missing file')) : undefined));
-    const said: string[] = [];
-    await spell('hop', { h: 'h.mp3', o: 'o.mp3' }, { light: (i) => lit.push(i), play, say: async (w) => void said.push(w), wait: async () => undefined });
-    expect(lit).toEqual([0, 1, 2, -1]);
-    expect(play.mock.calls.map((c) => c[0])).toEqual(['h.mp3', 'o.mp3']);
-    expect(said).toEqual(['hop']);
+  it('sounds each letter in turn, 1 s lit and 0.4 s dark, never blended and never the word', async () => {
+    const t = trace();
+    await spell('hop', { h: 'h.mp3', o: 'o.mp3' }, t.out);
+    expect([LIT_MS, DARK_MS]).toEqual([1000, 400]);
+    expect(t.steps).toEqual(['light 0', 'wait 1000', 'play h.mp3', 'light -1', 'wait 400', 'light 1', 'wait 1000', 'play o.mp3', 'light -1', 'wait 400', 'light 2', 'wait 1000', 'light -1']);
+  });
+
+  it('sounds the first letter only when asked for 1', async () => {
+    const t = trace();
+    await spell('hop', { h: 'h.mp3' }, t.out, 1);
+    expect(t.steps).toEqual(['light 0', 'wait 1000', 'play h.mp3', 'light -1']);
+  });
+
+  it('does nothing more once cancelled', async () => {
+    const t = trace();
+    await spell('hop', {}, t.out, 3, () => t.steps.length >= 2);
+    expect(t.steps).toEqual(['light 0', 'wait 1000']);
   });
 });

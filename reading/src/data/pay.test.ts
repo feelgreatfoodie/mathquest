@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_CAPS } from '../engine/constants';
 import { capDay, pay, type Award, type StoredState } from './pay';
 
 // The day an award counts against (VECTOR ruling). Made-up ids and dates.
@@ -21,6 +22,15 @@ describe('pay and the stored day', () => {
 
   it('would pay 0 for a stored day 5 years ahead, a date the rules refuse to store', () => {
     expect(pay(stored('2031-11-29', 150), tap, CAPS, '2026-11-29')!.gems).toBe(0);
+  });
+
+  it('over the new cap with 105 earned today: a tap pays 0, a chest 1, and neither lowers the count or the date', () => {
+    const state = stored('2026-11-29', 105);
+    const tapped = pay(state, tap, DEFAULT_CAPS, '2026-11-29')!;
+    expect([tapped.gems, tapped.next.readingGemsToday]).toEqual([0, { date: '2026-11-29', earned: 105 }]);
+    const chest = pay(state, { id: 'c-1', kind: 'chest', base: 3 }, DEFAULT_CAPS, '2026-11-29')!;
+    expect([chest.gems, chest.next.readingGemsToday]).toEqual([1, { date: '2026-11-29', earned: 106 }]);
+    expect(state.readingGemsToday).toEqual({ date: '2026-11-29', earned: 105 });
   });
 
   it('compares the days in one function', () => {

@@ -6,7 +6,7 @@
 // It creates a throwaway family with two kids. The digits kid types a first name and gets the keypad, never the picture grid
 // (locked screen). The pictures kid taps a tile seeded in storage with kind 'pictures' (locked screen), then reading/access is
 // turned on and they sign in again (the rack with their gems). It checks both kid docs are byte-equal as canonical JSON. Then the
-// pictures kid opens book 1 and makes one first-try pause (gems and reading/state's earned rise by 2), access goes off with the
+// pictures kid opens book 1 and makes one first-try pause (gems and reading/state's earned rise by 1), access goes off with the
 // next pause open (locked screen, nothing paid) and the kid doc is equal except game.gems. It cleans up and checks
 // meta/parentCount is back. It expects the legacy sign-in screen (config/app.signin2 not set). Creating and cleaning up are
 // deploy-probe's own helpers. It touches no real family.
@@ -18,7 +18,7 @@ export const GEMS = 37;
 const LIVE = 'https://reading.rezzed.ai/';
 
 /** What one first-try pause pays (reading/src/engine/constants.ts TAP_GEMS). */
-const FIRST_TRY = 2;
+const FIRST_TRY = 1;
 /** How long a paid pause has to reach the server: 40 looks, half a second apart. */
 const LOOKS = 40;
 
@@ -202,7 +202,7 @@ async function main() {
     await browser.close();
   }
   for (const m of r.problems) console.error(`FAIL ${m}`);
-  console.log(`reading-live-probe ${r.ok ? 'PASS' : 'FAIL'} project=${args.project}: digits keypad, pictures tile, locked, rack, first-try pause +2, access off locks, kid docs equal but gems, cleanup (${args.url})`);
+  console.log(`reading-live-probe ${r.ok ? 'PASS' : 'FAIL'} project=${args.project}: digits keypad, pictures tile, locked, rack, first-try pause +1, access off locks, kid docs equal but gems, cleanup (${args.url})`);
   process.exit(r.ok ? 0 : 1);
 }
 

@@ -170,7 +170,7 @@ describe('cards and sessions through the repo', () => {
     await r.appendEvents(KID, { ...session, endedAt: NOW + 1, events: [event, event] });
     expect((await admin(`${KID_PATH}/readingSessions/s-1`)).events).toHaveLength(2);
     expect(await r.loadState(KID)).toEqual({ today: { date: '', earned: 0 }, reads: {} });
-    expect(await r.loadSettings(KID)).toEqual({ fullRate: 60, halfRate: 100 });
+    expect(await r.loadSettings(KID)).toEqual({ fullRate: 15, halfRate: 30 });
     expect(normalizeKid((await admin(KID_PATH)) as Kid).game.gems).toBe(42);
   });
 });

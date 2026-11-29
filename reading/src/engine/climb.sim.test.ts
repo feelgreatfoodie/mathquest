@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newCard } from './cards';
 import { LEARNED_PER_LEARNING, PAUSES_PER_BOOK, WARM_UP_PAUSES } from './constants';
 import type { planPauses, Pause } from './pauses';
-import { ALL_WORDS, simulate } from './simulate';
+import { ALL_WORDS, simulate, type Reader } from './simulate';
 
 // The climb simulation (plan D7), on stand-in words (simBooks.ts). No pace is a target: the test holds that the climb never
 // deadlocks, and pins today's session count so a change to it is seen. On the literal PDR 4.5 rule a word climbs to step 1
@@ -39,27 +39,36 @@ const literal: typeof planPauses = (pages, cards, sessionPauses = 0) => {
 describe('the climb', () => {
   it('learns 0 words in 300 sessions on the literal PDR 4:1, which has no floor of 1 learning pause a book', () => {
     for (const books of [1, 2, 3]) {
-      const r = simulate(LONG, null, books, literal);
+      const r = simulate(LONG, 'perfect', books, literal);
       expect([r.learned.at(-1), Math.max(...Object.values(r.steps))], `${books} book(s)`).toEqual([0, 1]);
     }
   });
 
-  it('never deadlocks for a reader who taps right at step time, 1 book a session', () => {
-    const r = simulate(LONG, null, 1);
+  it('never deadlocks for a reader who is right first time, 1 book a session', () => {
+    const r = simulate(LONG, 'perfect', 1);
     expect({ learned: r.learned.at(-1), steps: r.steps }).toEqual({ learned: ALL_WORDS.length, steps: Object.fromEntries(ALL_WORDS.map((w) => [w, 4])) });
   });
 
-  it('reaches 4, 9 and all 17 stand-in words at pinned sessions, 1 book a session (regression values, ladder R3+R4)', () => {
-    const marks = (tapMs: number | null) => [4, 9, ALL_WORDS.length].map((n) => simulate(LONG, tapMs, 1).learned.findIndex((x) => x >= n) + 1);
+  const marks = (reader: Reader, books: number) => [4, 9, ALL_WORDS.length].map((n) => simulate(LONG, reader, books).learned.findIndex((x) => x >= n) + 1);
+
+  it('reaches 4, 9 and all 17 stand-in words at pinned sessions (regression values)', () => {
     expect(ALL_WORDS.length).toBe(17);
-    expect({ stepTime: marks(null), at800: marks(800), at2500: marks(2500), at4500: marks(4500) }).toEqual({
-      stepTime: [29, 47, 180], at800: [29, 47, 180], at2500: [29, 46, 180], at4500: [29, 70, 180],
-    });
+    expect([1, 2, 3].map((books) => marks('perfect', books))).toEqual([[29, 47, 180], [15, 25, 89], [10, 15, 58]]);
   });
 
-  it('reports the sessions it takes at 1, 2 and 3 books a session', () => {
-    for (const [who, tapMs] of [['in-time reader', null], ['2.5 s tapper', 2500], ['4.5 s tapper', 4500]] as const) {
-      for (const books of [1, 2, 3]) console.log(`${who}, ${books} book(s) a session: all ${ALL_WORDS.length} words learned at session ${simulate(LONG, tapMs, books).learned.indexOf(ALL_WORDS.length) + 1}`);
+  it('a guesser who is right first 1 time in 3 is the same child every run', () => {
+    const a = simulate(LONG, 'guesser', 1);
+    expect(simulate(LONG, 'guesser', 1)).toEqual(a);
+    expect(a.firstTries / a.pauses).toBeGreaterThan(0.25);
+    expect(a.firstTries / a.pauses).toBeLessThan(0.42);
+  });
+
+  it('reports the table for a perfect reader and a guesser', () => {
+    for (const reader of ['perfect', 'guesser'] as const) {
+      for (const books of [1, 2, 3]) {
+        const r = simulate(LONG, reader, books);
+        console.log(`TABLE ${reader} | ${books} | ${marks(reader, books).map((s) => s || 'never').join(' | ')} | ${r.learned.at(-1)} | ${Math.max(...Object.values(r.steps))}`);
+      }
     }
   });
 });

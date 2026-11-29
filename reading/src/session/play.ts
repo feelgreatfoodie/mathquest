@@ -47,7 +47,6 @@ export async function createPlay(repo: ReadingRepo, kidId: string, opts: PlayOpt
   const stepOf = (wordId: string): LadderStep => sync.cards[wordId]?.ladderStep ?? 0;
 
   return {
-    stepOf,
     plan(book: Book): Pause[] {
       roll();
       return planPauses(book.pages, cards, sessionPauses);

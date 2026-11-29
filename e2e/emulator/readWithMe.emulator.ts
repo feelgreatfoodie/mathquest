@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { FS, MAYA, OWNER, seedFamily, setSignin2 } from './seedSignin2';
 
 /**
- * Read With Me against the real rules: a first-try pause raises the kid doc's gems by 2, Math Quest shows the new total, and
+ * Read With Me against the real rules: a first-try pause raises the kid doc's gems by 1, Math Quest shows the new total, and
  * reading/access turned off locks Reading. `npm run test:e2e:emulator`. Made-up names and ids.
  */
 const READING = `http://localhost:${Number(process.env.E2E_READING_PORT) || 5197}/`;
@@ -35,8 +35,8 @@ test('a pause pays into the shared wallet, Math Quest shows it, and access off l
   await expect(page.getByTestId('pause')).toBeVisible({ timeout: 30_000 });
   const word = (await page.getByTestId('word-slot').innerText()).replace(/\s/g, '').toLowerCase();
   await page.locator(`[data-testid="choice"][data-word="${word}"]`).click();
-  await expect.poll(gems, { timeout: 15_000 }).toBe(before + 2);
-  expect((await read(`${kid}/reading/state`)).fields.readingGemsToday.mapValue.fields.earned).toEqual({ integerValue: '2' });
+  await expect.poll(gems, { timeout: 15_000 }).toBe(before + 1);
+  expect((await read(`${kid}/reading/state`)).fields.readingGemsToday.mapValue.fields.earned).toEqual({ integerValue: '1' });
   await expect.poll(async () => (await read(`${kid}/readingCards/w-${word}`)).fields?.stats.mapValue.fields.firstTry.integerValue).toBe('1');
 
   // Off, then back to the front: locked, with the book closed.
@@ -50,5 +50,5 @@ test('a pause pays into the shared wallet, Math Quest shows it, and access off l
   await math.getByPlaceholder('username').fill(MAYA.username);
   await math.getByTestId('username-next').click();
   await pictures(math);
-  await expect(math.locator('body')).toContainText(String(before + 2), { timeout: 20_000 });
+  await expect(math.locator('body')).toContainText(String(before + 1), { timeout: 20_000 });
 });
