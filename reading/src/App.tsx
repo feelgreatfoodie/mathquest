@@ -54,7 +54,7 @@ export function App() {
       // The dev server only (npm run dev:reading and the browser tests). A built bundle in local mode shows the problem notice.
       if (import.meta.env.DEV) {
         const { id, hero, displayName } = LOCAL_KID;
-        setScreen({ name: 'rack', wallet: { gems: new LocalReadingRepo().gems(id), hero, displayName } });
+        setScreen({ name: 'rack', wallet: { gems: new LocalReadingRepo().gems(id), hero, displayName, hasPicturePin: false } });
       } else setScreen({ name: 'problem' });
       return;
     }
