@@ -42,11 +42,14 @@ export function createAwardQueue(repo: Pick<ReadingRepo, 'award'>, storage: Stor
   };
 
   return {
-    /** Queues an award. False when 100 already wait: the new one is refused, and none is dropped to make room. */
+    /**
+     * Queues an award. False when 100 of this kid's awards already wait: the new one is refused and none is dropped to make
+     * room. The limit is per kid, so one kid's full queue costs another no gems. True otherwise (an award of nothing is not kept).
+     */
     add(kidId: string, award: Award): boolean {
       if (award.base <= 0) return true;
       const list = load();
-      if (list.length >= PENDING_AWARDS_MAX) {
+      if (list.filter((p) => p.kidId === kidId).length >= PENDING_AWARDS_MAX) {
         console.warn(`reading: ${PENDING_AWARDS_MAX} awards are waiting, so a new one was refused`);
         return false;
       }

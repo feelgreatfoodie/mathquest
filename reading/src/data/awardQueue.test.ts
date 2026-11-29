@@ -57,6 +57,20 @@ describe('the award queue', () => {
     expect(net.paid).toEqual(Array.from({ length: 100 }, (_, i) => `a-${i + 1}`));
   });
 
+  it('holds 100 a kid: one kid’s full queue refuses that kid’s 101st and still takes and pays another kid’s award', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const net = online();
+    const q = createAwardQueue(net.repo);
+    for (let i = 1; i <= 100; i++) q.add(KID, tap(`a-${i}`, 1));
+    expect(q.add('kid-pip', tap('p', 2))).toBe(true);
+    expect(q.waiting('kid-pip')).toBe(2);
+    expect(q.add(KID, tap('a-101', 1))).toBe(false);
+    net.go(true);
+    expect(await q.flush('kid-pip')).toBe(2);
+    expect(q.waiting(KID)).toBe(100);
+    expect(JSON.parse(localStorage.getItem('reading:v1:pendingAwards')!)).toHaveLength(100);
+  });
+
   it('pays each award once when two flushes run together', async () => {
     const net = online();
     net.go(true);
@@ -80,9 +94,12 @@ describe('the award queue', () => {
 
   it('does not queue an award of nothing', () => {
     const q = createAwardQueue(online().repo);
-    q.add(KID, tap('none', 0));
+    expect(q.add(KID, tap('none', 0))).toBe(true);
     expect(q.waiting(KID)).toBe(0);
     expect(localStorage.getItem('reading:v1:pendingAwards')).toBeNull();
+    // The next award, worth something, is queued.
+    q.add(KID, tap('some', 1));
+    expect(q.waiting(KID)).toBe(1);
   });
 });
 
