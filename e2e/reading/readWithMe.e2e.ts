@@ -58,8 +58,8 @@ const card = (wordId: string, ladderStep: number) => ({
   fsrs: { due: 0, stability: 1, difficulty: 5, elapsed_days: 0, scheduled_days: 1, learning_steps: 0, reps: 1, lapses: 0, state: 2, last_review: 0 },
   stats: { pauses: 1, firstTry: 1, afterTryAgain: 0, afterHelp: 0, noTap: 0 },
 });
-/** Book 1 with one known word, "hop", at the given step. */
-const hopAt = (step: number) => ({ [`reading:v1:${KID}:cards`]: JSON.stringify({ 'w-hop': card('w-hop', step) }) });
+/** Book 1 with one known word, "run", at the given step. */
+const runAt = (step: number) => ({ [`reading:v1:${KID}:cards`]: JSON.stringify({ 'w-run': card('w-run', step) }) });
 
 const gems = (page: Page) => page.getByTestId('gems');
 const startBook = async (page: Page) => {
@@ -82,7 +82,7 @@ async function readThrough(page: Page) {
 }
 
 test('rack, book, pause, first try pays 2, the chest, and the rack shows it saved', async ({ page }) => {
-  await open(page, hopAt(0));
+  await open(page, runAt(0));
   await expect(page.getByTestId('rack')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('slot')).toHaveCount(10);
   await expect(page.locator('.has-book')).toHaveCount(3);
@@ -101,7 +101,7 @@ test('rack, book, pause, first try pays 2, the chest, and the rack shows it save
 });
 
 test('"Try again" and then the right picture pays 1', async ({ page }) => {
-  await open(page, hopAt(1));
+  await open(page, runAt(1));
   await startBook(page);
   await toPause(page);
   await wrong(page);
@@ -112,7 +112,7 @@ test('"Try again" and then the right picture pays 1', async ({ page }) => {
 
 test('with no letter clips, help lights each letter, says the word, and a tap then pays 1', async ({ page }) => {
   await page.clock.install();
-  await open(page, hopAt(1));
+  await open(page, runAt(1));
   await startBook(page);
   for (let i = 0; i < 40 && !(await page.getByTestId('pause').count()); i++) await page.clock.runFor(500);
   await expect(page.getByTestId('pause')).toHaveAttribute('data-phase', 'ask');
@@ -137,7 +137,7 @@ test('with no letter clips, help lights each letter, says the word, and a tap th
 });
 
 test('the pause shows no page art, opens within 100 ms of the narrator reaching the word', async ({ page }) => {
-  await open(page, hopAt(1));
+  await open(page, runAt(1));
   await startBook(page);
   await toPause(page);
   await expect(page.getByTestId('page-art')).toHaveCount(0);
@@ -150,7 +150,7 @@ test('the pause shows no page art, opens within 100 ms of the narrator reaching 
 });
 
 test('offline, a pause shows "+2 waiting" on the stored total; back online it is paid', async ({ page, context }) => {
-  await open(page, { ...hopAt(1), [`reading:v1:${KID}:gems`]: '10' });
+  await open(page, { ...runAt(1), [`reading:v1:${KID}:gems`]: '10' });
   await startBook(page);
   await toPause(page);
   await context.setOffline(true);
@@ -167,7 +167,7 @@ test('offline, a pause shows "+2 waiting" on the stored total; back online it is
 });
 
 test('access turned off locks Reading on return to front, and closes the book', async ({ page }) => {
-  await open(page, hopAt(1));
+  await open(page, runAt(1));
   await startBook(page);
   await toPause(page);
   await page.evaluate((k) => {
@@ -205,7 +205,7 @@ for (const size of SIZES) {
     const run = async (until: () => Promise<boolean>) => {
       for (let i = 0; i < 80 && !(await until()); i++) await page.clock.runFor(250);
     };
-    await open(page, { ...hopAt(1), [`reading:v1:${KID}:gems`]: '42' });
+    await open(page, { ...runAt(1), [`reading:v1:${KID}:gems`]: '42' });
     await expect(page.getByTestId('rack')).toBeVisible({ timeout: 20_000 });
     await fits(page, 'rack', size);
 
