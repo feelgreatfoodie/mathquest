@@ -21,7 +21,7 @@ export const EMPTY_STATE: StoredState = { readingGemsToday: { date: '', earned: 
 
 /**
  * The day an award counts against: the stored day when it is later than the device's (both YYYY-MM-DD), so a device clock
- * set back never resets the cap, as in Math Quest (src/engine/game.ts). The rules hold the stored day within 1 day of the
+ * set back never resets the cap. The rules hold the stored day within 1 day of the
  * server's (readingDayOk).
  */
 export const capDay = (storedDay: string, today: string): string => (storedDay > today ? storedDay : today);
