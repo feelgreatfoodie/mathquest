@@ -65,9 +65,6 @@ export function readStdin(stream = process.stdin, idleMs = STDIN_IDLE_MS) {
   });
 }
 
-/** The lines a diff adds, the "+++ b/file" headers apart. */
-const addedLines = (diff) => diff.split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++ ')).length;
-
 export const hashToken = (t) => createHash('sha256').update(t).digest('hex');
 
 export function parseHashes(text) {
@@ -100,36 +97,74 @@ export function namesRegex(names) {
 
 /** Findings for a plain text (a PR title and body): ids by hash, names by the local list. */
 export function scanText(text, hashes, namesRe = null, file = 'text') {
+  const lines = text.split('\n');
   return scanDiff(
-    ['diff --git a/' + file + ' b/' + file, '@@ -0,0 +1 @@', ...text.split('\n').map((l) => '+' + l)].join('\n'),
+    // The hunk claims every line, so none of them can read as a header.
+    ['diff --git a/' + file + ' b/' + file, `@@ -0,0 +1,${lines.length} @@`, ...lines.map((l) => '+' + l)].join('\n'),
     hashes,
     namesRe,
   ).filter((f) => f.line > 0);
 }
 
-/** Findings as { label, file, line } for every added line or path whose token hashes into `hashes` or matches `namesRe`. */
-export function scanDiff(diff, hashes, namesRe = null) {
-  const found = [];
+/**
+ * The paths and added lines of a diff, as { text, file, line, path }. Inside a hunk the header's line counts say what each line
+ * is, so an added line that reads "+++ x" is added text. A "+++ " line is a file header only outside a hunk, after its "--- "
+ * line: the commit messages appended after the diff are added lines too.
+ */
+function* diffLines(diff) {
   let file = '?';
   let line = 0;
+  let oldLeft = 0;
+  let newLeft = 0;
+  let before = '';
   for (const raw of diff.split('\n')) {
-    const hunk = /^@@ -\S+ \+(\d+)/.exec(raw);
+    const previous = before;
+    before = raw;
+    if (oldLeft > 0 || newLeft > 0) {
+      const kind = raw[0] ?? ' ';
+      if (kind === '+') {
+        newLeft--;
+        yield { text: raw.slice(1), file, line: ++line, path: false };
+        continue;
+      }
+      if (kind === '-') {
+        oldLeft--;
+        continue;
+      }
+      if (kind === ' ') {
+        oldLeft--;
+        newLeft--;
+        line++;
+        continue;
+      }
+      // "\ No newline at end of file" counts for neither side. Anything else ends a hunk that came short.
+      if (kind === '\\') continue;
+      oldLeft = newLeft = 0;
+    }
+    const hunk = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(raw);
     if (raw.startsWith('diff --git ')) {
       file = raw.split(' b/')[1] ?? '?';
       line = 0;
-      check(raw.slice(11), file, 0);
+      yield { text: raw.slice(11), file, line: 0, path: true };
+    } else if (hunk) {
+      oldLeft = Number(hunk[1] ?? 1);
+      newLeft = Number(hunk[3] ?? 1);
+      line = Number(hunk[2]) - (newLeft ? 1 : 0);
+    } else if (raw.startsWith('--- ') || (raw.startsWith('+++ ') && previous.startsWith('--- '))) {
       continue;
+    } else if (raw.startsWith('+')) {
+      yield { text: raw.slice(1), file, line: ++line, path: false };
     }
-    if (hunk) {
-      line = Number(hunk[1]) - 1;
-      continue;
-    }
-    if (raw.startsWith('+++ ') || raw.startsWith('--- ')) continue;
-    if (raw.startsWith('+')) {
-      line++;
-      check(raw.slice(1), file, line);
-    } else if (!raw.startsWith('-')) line++;
   }
+}
+
+/** The lines a diff adds. */
+const addedLines = (diff) => [...diffLines(diff)].filter((l) => !l.path).length;
+
+/** Findings as { label, file, line } for every added line or path whose token hashes into `hashes` or matches `namesRe`. */
+export function scanDiff(diff, hashes, namesRe = null) {
+  const found = [];
+  for (const l of diffLines(diff)) check(l.text, l.file, l.line);
   return found;
 
   function check(text, f, n) {

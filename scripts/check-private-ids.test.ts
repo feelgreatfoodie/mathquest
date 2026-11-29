@@ -196,6 +196,35 @@ describe('reading stdin cannot hang', () => {
   });
 });
 
+// Inside a hunk the header's line counts say what each line is, so content that looks like a file header is still read.
+describe('a hunk line that looks like a header', () => {
+  const planted = parseHashes(`${hashToken('zorblat')}  first name`);
+  const file = (hunk: string, ...lines: string[]) => ['diff --git a/f.md b/f.md', 'index 1..2 100644', '--- a/f.md', '+++ b/f.md', hunk, ...lines].join('\n');
+  const at = (d: string) => scanDiff(d, planted).map((f: { file: string; line: number }) => `${f.file}:${f.line}`);
+
+  it('reads an added line that starts "++ " as added text', () => {
+    expect(at(file('@@ -0,0 +7,2 @@', '+fine', '+++ Zorblat'))).toEqual(['f.md:8']);
+  });
+
+  it('reads a removed line that starts "-- " as removed, and the added line after it', () => {
+    expect(at(file('@@ -3 +3 @@', '--- Zorblat was here', '+++ Zorblat'))).toEqual(['f.md:3']);
+    expect(at(file('@@ -3,2 +3,2 @@', '--- old', ' kept', '+++ ZORBLAT'))).toEqual(['f.md:4']);
+  });
+
+  it('counts both sides across two hunks and a "No newline" mark, and takes the next file’s headers as headers', () => {
+    const two = [file('@@ -1 +1 @@', '-a', '\\ No newline at end of file', '+++ Zorblat', '\\ No newline at end of file', '@@ -9,0 +10 @@', '+++ Zorblat'), 'diff --git a/g b/g', '--- a/zorblat', '+++ b/zorblat', '@@ -0,0 +1 @@', '+x'].join('\n');
+    expect(at(two)).toEqual(['f.md:1', 'f.md:10']);
+  });
+
+  it('reads a commit message line that starts "++ ", appended after the last hunk', () => {
+    expect(scanDiff(`${file('@@ -0,0 +1 @@', '+fine')}\n+subject\n+++ Zorblat\n`, planted)).toHaveLength(1);
+  });
+
+  it('reads every line of a --text input, whatever it starts with', () => {
+    expect(scanText('title\n++ Zorblat\n-- zorblat\n@@ -1 +1 @@\n+++ b/Zorblat', planted).map((f: { line: number }) => f.line)).toEqual([2, 3, 5]);
+  });
+});
+
 // The CI step itself, run as GitHub runs it (bash -e), in a made-up repository.
 describe('the workflow’s private-id step', () => {
   const step = /- name: No private ids in the PR\n(?:.*\n)*? +run: \|\n((?: {10}.*\n)+)/.exec(readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8'))![1]!;
