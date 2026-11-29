@@ -63,7 +63,9 @@ async function open(step: 0 | 1) {
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
   const answered = vi.fn();
-  await act(async () => root.render(createElement(Pause, { before: ['Rex', 'can'], token, step, gems: 0, waiting: 0, onAnswer: answered, onDone: answered } as never)));
+  const draw = (gems: number, waiting: number, onAnswer: unknown = answered) =>
+    root.render(createElement(Pause, { before: ['Rex', 'can'], token, step, gems, waiting, onAnswer, onDone: answered } as never));
+  await act(async () => draw(0, 0));
   const run = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
   const tap = () => act(async () => host.querySelector<HTMLButtonElement>('[data-word="run"]')!.click());
   let open = true;
@@ -75,7 +77,7 @@ async function open(step: 0 | 1) {
   };
   close = unmount;
   const tapWrong = () => act(async () => host.querySelector<HTMLButtonElement>('[data-testid="choice"]:not([data-word="run"])')!.click());
-  return { host, run, tap, tapWrong, unmount, answered };
+  return { host, run, tap, tapWrong, unmount, answered, draw, redraw: (...a: Parameters<typeof draw>) => act(async () => draw(...a)) };
 }
 
 const READ = 'speak:You read run!';
@@ -143,5 +145,63 @@ describe('after the right picture (S1)', () => {
     expect(p.host.querySelector('.wiggle')).toBeNull();
     await p.run(2000);
     expect(p.answered.mock.calls[0]![1]).toBe(500);
+  });
+});
+
+describe('"Try again!" at step 0 (G1)', () => {
+  it('stops the running help and says the word in the same utterance', async () => {
+    const p = await open(0);
+    await p.run(100);
+    await p.tapWrong();
+    await p.run(3000);
+    expect(log.filter((l) => l.startsWith('speak:'))).toEqual(['speak:Try again! This says run.']);
+    expect(p.host.querySelectorAll('.word-slot .lit')).toHaveLength(0);
+  });
+
+  it('at step 1 says "Try again!" only', async () => {
+    const p = await open(1);
+    await p.run(100);
+    await p.tapWrong();
+    await p.run(500);
+    expect(log.filter((l) => l.startsWith('speak:'))).toEqual(['speak:Try again!']);
+  });
+});
+
+describe('the flying gems match the pay (G2)', () => {
+  /** Answers as the app does: the base waits at once, then the pay moves what the cap allows to the total. */
+  async function pay(paid: number, base = 2) {
+    const p = await open(1);
+    const onAnswer = async () => {
+      p.draw(10, base, onAnswer);
+      await new Promise((r) => setTimeout(r, 300));
+      p.draw(10 + paid, 0, onAnswer);
+    };
+    await p.redraw(10, 0, onAnswer);
+    await p.tap();
+    // Nothing flies before the pay: the waiting number alone would fly 2 over the cap.
+    await p.run(150);
+    expect(p.host.querySelectorAll('.fly')).toHaveLength(0);
+    await p.run(450);
+    return p.host.querySelectorAll('.fly').length;
+  }
+
+  it.each([
+    [2, 2],
+    [1, 1],
+    [0, 0],
+  ])('a pay of %i flies %i', async (paid, flying) => {
+    expect(await pay(paid)).toBe(flying);
+  });
+
+  it('a pay that stays waiting flies what the waiting number rose by', async () => {
+    const p = await open(1);
+    const onAnswer = () => {
+      p.draw(10, 1, onAnswer);
+      return new Promise<void>(() => undefined);
+    };
+    await p.redraw(10, 0, onAnswer);
+    await p.tap();
+    await p.run(1100);
+    expect(p.host.querySelectorAll('.fly')).toHaveLength(1);
   });
 });

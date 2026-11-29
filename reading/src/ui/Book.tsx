@@ -17,7 +17,7 @@ interface Props {
   stepOf: (wordId: string) => LadderStep;
   gems: number;
   waiting: number;
-  onPause: (wordId: string, result: PauseResult, promptToTapMs: number | null) => void;
+  onPause: (wordId: string, result: PauseResult, promptToTapMs: number | null) => unknown;
   onFinish: () => void;
 }
 

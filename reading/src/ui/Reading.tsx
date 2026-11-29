@@ -112,7 +112,7 @@ export function Reading({ repo, play, kidId, wallet }: Props) {
               const token = view.book.pages.flatMap((p) => p.tokens).find((t) => t.wordId === wordId)!;
               tapped.current.push(wordText(token).toLowerCase());
             }
-            void paidBy(play.pause(view.book.id, wordId, result, ms)).then((n) => setEarned((e) => e + n));
+            return paidBy(play.pause(view.book.id, wordId, result, ms)).then((n) => setEarned((e) => e + n));
           }}
           onFinish={() => void finish(view.book)}
         />

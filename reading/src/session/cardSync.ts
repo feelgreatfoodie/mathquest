@@ -6,6 +6,11 @@ import type { ReadingCards, ReadingRepo } from '../data/readingRepo';
 // second device got further), so the outcomes not yet confirmed are kept per word and applied to the server's card. Each
 // outcome has an id and leaves the list by that id. One write per word is in flight at a time: a later write queued behind
 // a refused one could be accepted over the other device's counts.
+//
+// Two limits, both accepted:
+// (a) Offline, only the first outcome of a word is queued in Firestore. The 2nd and later ones of that word live in memory.
+//     An app closed offline loses them from the card; the session events keep them.
+// (b) A device whose counters are 0 or 1 pauses ahead of the server's is not refused, so its whole card overwrites.
 
 const RETRIES = 2;
 
@@ -24,7 +29,8 @@ export function createCardSync(repo: Pick<ReadingRepo, 'saveCard' | 'updateCard'
   const marks = new Map<string, SessionMark | undefined>();
   /** The last confirmed outcome: a merge starts from its mark. */
   const confirmed = new Map<string, Outcome>();
-  const tries = new Map<string, number>();
+  /** Refused merges in a row, per word. A dropped connection is not counted. */
+  const refusals = new Map<string, number>();
   const queue = new Map<string, Promise<void>>();
   /** Words whose card here is behind the server's. It is not written whole again until it is merged. */
   const behind = new Set<string>();
@@ -54,12 +60,11 @@ export function createCardSync(repo: Pick<ReadingRepo, 'saveCard' | 'updateCard'
   };
 
   const merge = async (wordId: string): Promise<void> => {
-    const attempt = tries.get(wordId) ?? 0;
-    if (attempt >= RETRIES) {
+    const refused = refusals.get(wordId) ?? 0;
+    if (refused >= RETRIES) {
       console.warn(`reading: the card ${wordId} was not saved`);
       return;
     }
-    tries.set(wordId, attempt + 1);
     const taken = pending(wordId);
     let applied: ReturnType<typeof replay> | undefined;
     try {
@@ -69,13 +74,17 @@ export function createCardSync(repo: Pick<ReadingRepo, 'saveCard' | 'updateCard'
       });
       confirm(wordId, applied!.marked);
       behind.delete(wordId);
+      refusals.delete(wordId);
       // Outcomes recorded while the merge ran go on top of it.
       const rest = replay(written, pending(wordId), applied!.last);
       cards[wordId] = rest.card;
       unconfirmed.set(wordId, rest.marked);
       marks.set(wordId, rest.last?.session === session ? rest.last.mark : undefined);
     } catch (e) {
-      console.warn(`reading: the card ${wordId} was not merged`, (e as { code?: string }).code ?? '');
+      // The word stays in `behind`, so its next record merges again.
+      const code = (e as { code?: string }).code;
+      if (code === 'permission-denied') refusals.set(wordId, refused + 1);
+      console.warn(`reading: the card ${wordId} was not merged`, code ?? '');
     }
   };
 

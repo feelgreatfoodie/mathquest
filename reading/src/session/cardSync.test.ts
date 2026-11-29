@@ -71,3 +71,50 @@ describe('card writes', () => {
     expect([s.stored().stats.pauses, s.stored().ladderStep, s.stored().cleanSessionsAtStep]).toEqual([2, 1, 1]);
   });
 });
+
+describe('the merge limit counts refusals only (G3)', () => {
+  /** A server that refuses every whole-card write, so each record goes through a merge. */
+  function refusing() {
+    let stored: ReadingCard | null = null;
+    let fail: string | null = null;
+    const repo = {
+      saveCard: async () => {
+        throw Object.assign(new Error('denied'), { code: 'permission-denied' });
+      },
+      updateCard: async (_kid: string, _word: string, change: (c: ReadingCard | null) => ReadingCard) => {
+        if (fail) throw Object.assign(new Error(fail), { code: fail });
+        return (stored = change(structuredClone(stored)));
+      },
+    };
+    return { repo, stored: () => stored, fail: (code: string | null) => void (fail = code) };
+  }
+
+  it('two successful merges leave the third outcome a merge', async () => {
+    const s = refusing();
+    const sync = createCardSync(s.repo, 'kid', {});
+    for (const at of [1, 2, 3]) await sync.record('w-hop', FIRST, at);
+    expect(s.stored()!.stats.pauses).toBe(3);
+  });
+
+  it('two dropped connections lose nothing: the next record merges all three', async () => {
+    const s = refusing();
+    const sync = createCardSync(s.repo, 'kid', {});
+    s.fail('unavailable');
+    await sync.record('w-hop', FIRST, 1);
+    await sync.record('w-hop', FIRST, 2);
+    s.fail(null);
+    await sync.record('w-hop', FIRST, 3);
+    expect(s.stored()!.stats.pauses).toBe(3);
+  });
+
+  it('two refused merges in a row stop the tries (N1)', async () => {
+    const s = refusing();
+    const sync = createCardSync(s.repo, 'kid', {});
+    s.fail('permission-denied');
+    await sync.record('w-hop', FIRST, 1);
+    await sync.record('w-hop', FIRST, 2);
+    s.fail(null);
+    await sync.record('w-hop', FIRST, 3);
+    expect(s.stored()).toBeNull();
+  });
+});

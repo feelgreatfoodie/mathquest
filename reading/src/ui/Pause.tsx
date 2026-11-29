@@ -12,6 +12,11 @@ import { gaveUp, startPause, stepEnded, tap, type PauseState } from '../engine/p
 // The pause (PDR 4.6). No page art here: the art would show the answer. Never an X, red, a buzzer or a fail screen.
 
 const AFTER_RIGHT_MS = 1200;
+/** How long the flying gems wait for the pay. Past it (offline) they match what is waiting. */
+const FLY_WAIT_MS = 900;
+/** One flight: 0.9 s, and 0.15 s later for the second gem (styles.css). */
+const FLY_MS = 1050;
+const MAX_FLYING = 2;
 let sounds: Promise<Sounds> | null = null;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -37,8 +42,8 @@ interface Props {
   /** The stored gem total, and the gems still waiting to be paid. */
   gems: number;
   waiting: number;
-  /** The pause has its result: paid and written now, so the counter rises while it is on screen. Called once. */
-  onAnswer: (result: PauseResult, promptToTapMs: number | null) => void;
+  /** The pause has its result: paid and written now, so the counter rises while it is on screen. Called once. Resolves when the pay has. */
+  onAnswer: (result: PauseResult, promptToTapMs: number | null) => unknown;
   /** The pause is over. */
   onDone: () => void;
 }
@@ -52,6 +57,9 @@ export function Pause({ before, token, step, gems, waiting: queued, onAnswer, on
   const [wiggle, setWiggle] = useState<string | null>(null);
   const opened = useRef(Date.now());
   const tapped = useRef<number | null>(null);
+  const [paid, setPaid] = useState(false);
+  // The total and the waiting gems before the answer, and when it came.
+  const atAnswer = useRef({ owed: 0, at: 0 });
   const done = useRef(onDone);
   done.current = onDone;
   const answer = useRef(onAnswer);
@@ -98,7 +106,11 @@ export function Pause({ before, token, step, gems, waiting: queued, onAnswer, on
   }, [waiting, step]);
 
   useEffect(() => {
-    if (state.phase === 'again') void say(['Try', 'again!']);
+    if (state.phase === 'again') {
+      // At step 0 the help is running: it stops, and one sentence carries both, so neither cuts the other off.
+      if (step === 0) stopHelp.current();
+      void say(step === 0 ? ['Try', 'again!', 'This', 'says', `${word}.`] : ['Try', 'again!']);
+    }
     if (state.phase === 'help') {
       model();
       const t = setTimeout(() => setState(gaveUp), HELP_WAIT_MS);
@@ -112,10 +124,19 @@ export function Pause({ before, token, step, gems, waiting: queued, onAnswer, on
       burst('bark');
     }
     void say(right ? ['You', 'read', `${word}!`] : [word]);
-    answer.current({ outcome: state.outcome!, unpromptedError: state.unpromptedError, helpedFirstTap: state.helpedFirstTap }, right ? tapped.current : null);
-    const t = setTimeout(() => done.current(), AFTER_RIGHT_MS);
-    return () => clearTimeout(t);
+    atAnswer.current = { owed: gems + queued, at: Date.now() };
+    const paying = answer.current({ outcome: state.outcome!, unpromptedError: state.unpromptedError, helpedFirstTap: state.helpedFirstTap }, right ? tapped.current : null);
+    void Promise.race([Promise.resolve(paying).catch(() => undefined), wait(FLY_WAIT_MS)]).then(() => setPaid(true));
   }, [state.phase]);
+
+  // As many gems fly as this answer added to the total and the waiting count: none when the day's cap paid nothing.
+  const flying = paid && state.outcome !== 'noTap' ? Math.min(MAX_FLYING, Math.max(0, gems + queued - atAnswer.current.owed)) : 0;
+  useEffect(() => {
+    if (!paid) return;
+    const left = AFTER_RIGHT_MS - (Date.now() - atAnswer.current.at);
+    const t = setTimeout(() => done.current(), Math.max(left, flying ? FLY_MS : 0));
+    return () => clearTimeout(t);
+  }, [paid]);
 
   const pick = (choice: string) => {
     if (state.phase === 'done') return;
@@ -157,13 +178,11 @@ export function Pause({ before, token, step, gems, waiting: queued, onAnswer, on
           </button>
         ))}
       </div>
-      {finished
-        ? [0, 1].map((i) => (
-            <span key={i} className="fly" aria-hidden="true" style={{ '--i': i } as CSSProperties}>
-              <UiIcon name="gem" size={48} />
-            </span>
-          ))
-        : null}
+      {Array.from({ length: flying }, (_, i) => (
+        <span key={i} className="fly" aria-hidden="true" style={{ '--i': i } as CSSProperties}>
+          <UiIcon name="gem" size={48} />
+        </span>
+      ))}
     </main>
   );
 }
