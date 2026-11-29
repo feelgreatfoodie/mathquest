@@ -3,7 +3,7 @@ import { scryptSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GAME } from '../src/engine/models';
 // @ts-expect-error plain .mjs script, no types
-import { MISMATCH_MESSAGE, buildDocs, callableUrl, checkBundle, checkSignIn, checkWrongPin, decodeJwtPayload, hashPin, liveUrl, makeProbe, parseArgs, probeBundle, scriptUrls } from './deploy-probe.mjs';
+import { MISMATCH_MESSAGE, buildDocs, callableUrl, checkBundle, checkSignIn, checkWrongPin, decodeJwtPayload, hashPin, liveUrl, makeProbe, parseArgs, probe, probeBundle, scriptUrls } from './deploy-probe.mjs';
 
 const jwt = (payload: object) => `h.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.s`;
 const P = { familyUid: 'probe-fam', kidId: 'probe-kid', name: 'zprobeabc', nameKey: 'zprobeabc', pin: '1234', wrongPin: '4321' };
@@ -128,4 +128,48 @@ describe('deploy-probe bundle check (no network)', () => {
     const src = readFileSync(new URL('./deploy-probe.mjs', import.meta.url), 'utf8');
     expect(src).toMatch(/problems\.push\(\.\.\.\(await probeBundle\(/);
   });
+});
+
+// 11-22: production meta/parentCount went 3 to 2 when cleanup took back a +1 that create had not added.
+describe('deploy-probe parentCount (fake db, no network)', () => {
+  function fakeDb(failOn: 'doc write' | 'transaction') {
+    const docs = new Map<string, Record<string, unknown>>([['meta/parentCount', { count: 3 }]]);
+    let transactions = 0;
+    const ref = (path: string) => ({
+      path,
+      set: async (d: Record<string, unknown>) => {
+        if (failOn === 'doc write' && path.startsWith('pinIndex/')) throw new Error('write refused');
+        docs.set(path, d);
+      },
+      get: async () => ({ exists: docs.has(path), data: () => docs.get(path) }),
+      delete: async () => void docs.delete(path),
+    });
+    return {
+      docs,
+      doc: ref,
+      collection: () => ({ where: () => ({ get: async () => ({ docs: [] }) }) }),
+      recursiveDelete: async (r: { path: string }) => {
+        for (const k of [...docs.keys()]) if (k === r.path || k.startsWith(`${r.path}/`)) docs.delete(k);
+      },
+      runTransaction: async (fn: (tx: unknown) => Promise<void>) => {
+        // The first transaction is create's +1: it fails before anything commits.
+        if (failOn === 'transaction' && transactions++ === 0) throw new Error('transaction aborted');
+        await fn({
+          get: (r: ReturnType<typeof ref>) => r.get(),
+          set: (r: ReturnType<typeof ref>, d: Record<string, unknown>) => void docs.set(r.path, d),
+          delete: (r: ReturnType<typeof ref>) => void docs.delete(r.path),
+        });
+      },
+    };
+  }
+
+  for (const failOn of ['doc write', 'transaction'] as const) {
+    it(`does not decrement when create fails on a ${failOn}, before its +1 commits`, async () => {
+      const db = fakeDb(failOn);
+      const r = await probe({ db, project: 'demo-proj-1', fetchImpl: async () => { throw new Error('no network'); } });
+      expect(r.ok).toBe(false);
+      expect(db.docs.get('meta/parentCount')).toEqual({ count: 3 });
+      expect([...db.docs.keys()]).toEqual(['meta/parentCount']);
+    });
+  }
 });

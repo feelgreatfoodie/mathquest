@@ -790,8 +790,9 @@ service cloud.firestore {
     // The release gate: config/app holds { minVersion }, the oldest build allowed to write. Any signed-in
     // account, kid or parent, reads it (one public number). No client writes it: the release script sets it
     // through the Admin SDK, which skips these rules. Every other config doc stays closed.
+    // config/reading holds Reading Quest's own { minVersion }, read the same way.
     match /config/{docId} {
-      allow read: if docId == 'app' && request.auth != null;
+      allow read: if docId in ['app', 'reading'] && request.auth != null;
       allow write: if false;
     }
 
@@ -837,6 +838,18 @@ service cloud.firestore {
         allow update: if (isParent(uid) && smallDoc() && request.resource.data.id == kidId && gemsDropBacked(uid, kidId) && gameMonotonicOk() && heroChangeOk() && inventoryOk(uid, kidId) && equippedOk() && vaultPointerOk(uid, kidId) && vaultSettingsOk() && lightningFloorOk())
           || (isKid(uid, kidId) && smallDoc() && request.resource.data.id == kidId && (kidOnlyChangedGame() || kidInventoryOk() || kidVaultKeysOk()) && gemsDropBacked(uid, kidId) && gameMonotonicOk() && heroChangeOk() && inventoryOk(uid, kidId) && equippedOk() && vaultPointerOk(uid, kidId) && kidHeroGrowthOk() && kidRaiseOk() && giftFromKept())
           || giftReceiveOk(uid, kidId);
+
+        // Reading Quest (reading.rezzed.ai). reading/access = { on, at } is its off switch: a missing doc means off. Only a
+        // parent writes it; the parent and that kid read it. Every other doc under reading/ is closed.
+        match /reading/access {
+          allow read: if isParent(uid) || isKid(uid, kidId);
+          allow create, update: if isParent(uid)
+            && request.resource.data.keys().hasOnly(['on', 'at'])
+            && request.resource.data.keys().hasAll(['on', 'at'])
+            && request.resource.data.on is bool
+            && request.resource.data.at is timestamp;
+          allow delete: if isParent(uid);
+        }
 
         match /cards/{cardId} {
           allow read: if isParent(uid) || isKid(uid, kidId);

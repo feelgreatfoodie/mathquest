@@ -1,0 +1,7 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": { "@mq/*": ["../src/*"] }
+  },
+  "include": ["src", "vite.config.ts"]
+}

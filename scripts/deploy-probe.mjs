@@ -160,11 +160,12 @@ async function callKidSignIn(url, name, pin, fetchImpl = fetch) {
 }
 
 /**
- * Removes everything the probe created. Counter docs that name only the probe family are deleted.
+ * Removes everything the probe created. Counter docs that name only the probe family are deleted. meta/parentCount is
+ * touched only when `countAdded` says create's +1 committed.
  * A counter shared with another family (the caller's IP bucket) is left alone and counted.
  * @returns {Promise<{ sharedCounters: number }>}
  */
-export async function cleanup(db, p, { createdCount }) {
+export async function cleanup(db, p, { createdCount, countAdded }) {
   let sharedCounters = 0;
   const attempts = await db.collection(`pinIndex/${GLOBAL}/attempts`).where('families', 'array-contains', p.familyUid).get();
   for (const doc of attempts.docs) {
@@ -178,6 +179,7 @@ export async function cleanup(db, p, { createdCount }) {
   const claim = db.doc(`nameKeys/${p.nameKey}`);
   if ((await claim.get()).data()?.familyUid === p.familyUid) await claim.delete();
   // Undo the +1 on the registry count. If the probe created the count doc, remove it again.
+  if (!countAdded) return { sharedCounters };
   const countRef = db.doc('meta/parentCount');
   await db.runTransaction(async (tx) => {
     const snap = await tx.get(countRef);
@@ -189,21 +191,33 @@ export async function cleanup(db, p, { createdCount }) {
   return { sharedCounters };
 }
 
+/**
+ * Writes the probe's docs and adds its +1 to meta/parentCount. `cleanup` takes the result and undoes both.
+ * reading-live-probe.mjs imports this and `cleanup`, so the count is handled in one place.
+ * `made` is filled in place, so the caller still holds it when a write throws: `countAdded` turns true only after the
+ * +1 committed.
+ * @param {{ createdCount: boolean, countAdded: boolean }} made
+ */
+export async function create(db, docs, made) {
+  for (const [path, data] of docs) await db.doc(path).set(data);
+  const countRef = db.doc('meta/parentCount');
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(countRef);
+    made.createdCount = !snap.exists;
+    tx.set(countRef, { count: Number(snap.data()?.count ?? 0) + 1 });
+  });
+  made.countAdded = true;
+}
+
 export async function probe({ db, project, url = liveUrl(project), fetchImpl = fetch, log = () => {} }) {
   const p = makeProbe();
   const signInUrl = callableUrl(project);
   const problems = [];
-  const countRef = db.doc('meta/parentCount');
-  let createdCount = false;
+  const made = { createdCount: false, countAdded: false };
   let cleaned = { sharedCounters: 0 };
   let cleanupError = null;
   try {
-    for (const [path, data] of buildDocs(p)) await db.doc(path).set(data);
-    await db.runTransaction(async (tx) => {
-      const snap = await tx.get(countRef);
-      createdCount = !snap.exists;
-      tx.set(countRef, { count: Number(snap.data()?.count ?? 0) + 1 });
-    });
+    await create(db, buildDocs(p), made);
     log('seeded throwaway parent, family, kid');
     const ok = await callKidSignIn(signInUrl, p.name, p.pin, fetchImpl);
     problems.push(...checkSignIn(ok.status, ok.body, p));
@@ -214,7 +228,7 @@ export async function probe({ db, project, url = liveUrl(project), fetchImpl = f
     problems.push(`probe error: ${e instanceof Error ? e.message : String(e)}`);
   } finally {
     try {
-      cleaned = await cleanup(db, p, { createdCount });
+      cleaned = await cleanup(db, p, made);
     } catch (e) {
       cleanupError = e instanceof Error ? e.message : String(e);
     }

@@ -70,6 +70,22 @@ You need the Firebase CLI: `npm i -g firebase-tools && firebase login`.
 A custom domain works too (Hosting → Add custom domain). Add it under Authentication → Settings →
 Authorized domains.
 
+## Reading Quest (reading.rezzed.ai)
+
+A second app in `reading/`, on its own Hosting site (`rezzed-reading`) in the same project. It shares Math Quest's `.env`
+files, sign-in and kid wallet through the `@mq` alias; `reading/src/importGraph.test.ts` lists the `src/` files it may
+import. It writes nothing to a kid doc.
+
+```bash
+npm run dev:reading
+npm run deploy:reading   # builds, then deploys hosting:rezzed-reading only
+node scripts/reading-live-probe.mjs --project YOUR_PROJECT   # after the deploy
+```
+
+Always name the site (`--only hosting:rezzed-mathquest` or `hosting:rezzed-reading`): a bare `--only hosting` releases
+both. `scripts/hostingConfig.test.ts` checks `package.json` and the workflows. Reading is off for a kid until
+`families/{uid}/kids/{kidId}/reading/access` holds `on: true`.
+
 ### Local emulators
 
 ```bash
