@@ -6,6 +6,8 @@ const PORT = Number(process.env.E2E_PORT) || 5199;
 // Second server in firestore mode with no user, so the landing (sign-in) screens render. Fake public ids, no network use.
 const LANDING_PORT = Number(process.env.E2E_LANDING_PORT) || 5198;
 
+const READING_PORT = Number(process.env.E2E_READING_LOCAL_PORT) || 5196;
+
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.e2e.ts',
@@ -34,6 +36,13 @@ export default defineConfig({
     { name: 'webkit', use: { browserName: 'webkit' }, testMatch: '**/*.webkit.e2e.ts' },
   ],
   webServer: [
+    // Reading Quest in local mode (e2e/reading/).
+    {
+      command: `VITE_DATA_MODE=local npx vite -c reading/vite.config.ts --port ${READING_PORT} --strictPort`,
+      port: READING_PORT,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
     {
       command: `VITE_DATA_MODE=local npx vite --port ${PORT} --strictPort`,
       port: PORT,

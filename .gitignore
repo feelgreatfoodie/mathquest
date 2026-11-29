@@ -18,3 +18,4 @@ playwright-report/
 
 # Anonymized real card data for local simulations. Never committed.
 .private-eval/
+reading/sound-takes/

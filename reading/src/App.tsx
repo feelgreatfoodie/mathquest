@@ -4,24 +4,28 @@ import { dataMode, fetchPasscodeKind, fetchSigninMode, getFirebase, kidClaims, k
 import { forgetTiles, readTiles, rememberTile, type PasscodeKind } from '@mq/data/deviceTiles';
 import { applyPilotParam, signin2Active } from '@mq/data/signin2';
 import type { VersionGuard } from '@mq/data/versionGate';
-import { readingIsOn } from './data/access';
+import { accessOnServer, readingIsOn } from './data/access';
 import { readingGuard } from './data/guard';
 import { getKidWallet, type KidWallet } from './data/kidDoc';
-import { LocalReadingRepo } from './data/readingRepo';
+import { FirestoreReadingRepo, LocalReadingRepo, type ReadingRepo } from './data/readingRepo';
+import { createPlay, type Play } from './session/play';
 import { forgetTileKinds, rememberTileKind } from './data/tileKinds';
 import { Locked } from './ui/Locked';
-import { Rack } from './ui/Rack';
+import { Reading } from './ui/Reading';
 import { SignIn } from './ui/SignIn';
 import { MQ_TEXT } from './ui/mqText';
 import { Problem, Loading, UpdateNotice } from './ui/Notices';
 
-type Screen = { name: 'boot' } | { name: 'signin' } | { name: 'locked' } | { name: 'rack'; wallet: KidWallet } | { name: 'problem' };
+type Reader = { name: 'rack'; wallet: KidWallet; kidId: string; repo: ReadingRepo; play: Play; stillOn: () => Promise<boolean> };
+type Screen = { name: 'boot' } | { name: 'signin' } | { name: 'locked' } | Reader | { name: 'problem' };
 
 /** The pad's sign-in in progress, kept until the kid doc gives its tile the hero and the pad kind. `remember` is false in school mode. */
 let pending: { who: string; remember: Promise<boolean> } | null = null;
 
 /** Local mode has no sign-in and no kid doc: this made-up player stands in, with the gems kept on this device. */
 const LOCAL_KID = { id: 'local-kid', hero: 'knight', displayName: 'Pip' };
+/** Local mode's off switch, for the browser tests. */
+const localOn = () => localStorage.getItem(`reading:v1:${LOCAL_KID.id}:access`) !== 'off';
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'boot' });
@@ -54,7 +58,9 @@ export function App() {
       // The dev server only (npm run dev:reading and the browser tests). A built bundle in local mode shows the problem notice.
       if (import.meta.env.DEV) {
         const { id, hero, displayName } = LOCAL_KID;
-        setScreen({ name: 'rack', wallet: { gems: new LocalReadingRepo().gems(id), hero, displayName, hasPicturePin: false } });
+        const repo = new LocalReadingRepo();
+        if (!localOn()) setScreen({ name: 'locked' });
+        else void createPlay(repo, id).then((play) => setScreen({ name: 'rack', wallet: { gems: repo.gems(id), hero, displayName, hasPicturePin: false }, kidId: id, repo, play, stillOn: async () => localOn() }));
       } else setScreen({ name: 'problem' });
       return;
     }
@@ -93,7 +99,15 @@ export function App() {
         }
         if (mine !== turn) return;
         setGuard(readingGuard(db));
-        setScreen(on ? { name: 'rack', wallet } : { name: 'locked' });
+        if (!on) {
+          setScreen({ name: 'locked' });
+          return;
+        }
+        const { familyUid, kidId } = claims;
+        const repo = new FirestoreReadingRepo(db, familyUid);
+        const play = await createPlay(repo, kidId, { accessOn: () => accessOnServer(db, familyUid, kidId), onOff: () => setScreen({ name: 'locked' }) });
+        if (mine !== turn) return;
+        setScreen({ name: 'rack', wallet, kidId, repo, play, stillOn: () => readingIsOn(db, familyUid, kidId) });
       })().catch(() => {
         if (mine === turn) setScreen({ name: 'problem' });
       });
@@ -116,11 +130,27 @@ export function App() {
     };
   }, [guard]);
 
+  // Back to the front, reading/access is read again (plan D3): off locks Reading and closes any open book. The server is
+  // what stops the gems; this makes the screen agree sooner.
+  const reader = screen.name === 'rack' ? screen : null;
+  useEffect(() => {
+    if (!reader) return;
+    const onChange = () => {
+      if (document.visibilityState !== 'visible') return reader.play.hidden();
+      reader.play.shown();
+      void reader.stillOn().then((on) => {
+        if (!on) setScreen({ name: 'locked' });
+      });
+    };
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, [reader]);
+
   if (stale) return <UpdateNotice />;
   if (screen.name === 'boot' || (screen.name === 'signin' && signin2 === null)) return <Loading />;
   if (screen.name === 'problem') return <Problem />;
   if (screen.name === 'locked') return <Locked />;
-  if (screen.name === 'rack') return <Rack wallet={screen.wallet} />;
+  if (screen.name === 'rack') return <Reading repo={screen.repo} play={screen.play} kidId={screen.kidId} wallet={screen.wallet} />;
   return (
     <SignIn
       signin2={signin2 === true}

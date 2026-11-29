@@ -57,6 +57,8 @@ export default defineConfig(({ command, mode }) => {
         includeAssets: ['manifest.webmanifest', 'icons/*.png', 'fonts/*.woff2'],
         workbox: {
           navigateFallback: '/index.html',
+          // Offline after the first load: the art, pictures, fonts and letter sounds are all precached.
+          globPatterns: ['**/*.{js,css,html,svg,woff2,json,mp3,png}'],
           // Firebase auth helper pages must always hit the network.
           navigateFallbackDenylist: [/^\/__\//],
         },

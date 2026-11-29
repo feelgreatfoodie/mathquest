@@ -173,7 +173,7 @@ for (const [orientation, viewport] of Object.entries(SIZES)) {
       await page.mouse.down();
       await expect(panel).toBeVisible({ timeout: 4_000 });
       await page.mouse.up();
-      await expect(panel).toContainText('Coming soon');
+      await expect(panel).toContainText('Daily gem limits');
       await fits(page, `grownups-${size}`);
       await panel.getByRole('button', { name: 'Close' }).click();
       await expect(panel).toHaveCount(0);

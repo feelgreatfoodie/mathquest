@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound review</title>
+<!-- Pick one take of each letter sound (plan D12). Static, never part of the production build. Open it beside the takes
+     (reading/sound-takes/), or choose the files with the button. A pick downloads picks.json. -->
+<style>
+  body { font: 18px system-ui, sans-serif; margin: 16px; background: #fff; color: #111; }
+  fieldset { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 0 0 8px; }
+  legend { font-weight: 700; font-size: 24px; }
+  button { min-height: 48px; min-width: 96px; font: inherit; }
+</style>
+<h1>Letter sounds</h1>
+<p><label>Take files (or leave empty to read ../sound-takes/): <input type="file" id="files" accept="audio/mpeg" multiple></label></p>
+<div id="list"></div>
+<p><button id="save" type="button">Download picks.json</button> <span id="count" role="status"></span></p>
+<script>
+  const SOUNDS = [...'abcdefghijklmnopqrstuvwxyz', 'sh', 'ch', 'th', 'ck'];
+  const chosen = {};
+  const local = {};
+  const src = (name) => local[name] || 'sound-takes/' + name;
+  document.getElementById('files').addEventListener('change', (e) => {
+    for (const f of e.target.files) local[f.name] = URL.createObjectURL(f);
+  });
+  for (const sound of SOUNDS) {
+    const box = document.createElement('fieldset');
+    box.innerHTML = '<legend>' + sound + '</legend>';
+    for (let take = 1; take <= 3; take++) {
+      const name = sound + '-' + take + '.mp3';
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.textContent = 'Play ' + take;
+      play.addEventListener('click', () => new Audio(src(name)).play().catch(() => alert('Missing: ' + name)));
+      const pick = document.createElement('label');
+      pick.innerHTML = '<input type="radio" name="' + sound + '"> pick ' + take;
+      pick.firstChild.addEventListener('change', () => {
+        chosen[sound] = name;
+        document.getElementById('count').textContent = Object.keys(chosen).length + ' of ' + SOUNDS.length + ' picked';
+      });
+      box.append(play, pick);
+    }
+    document.getElementById('list').append(box);
+  }
+  document.getElementById('save').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(chosen, null, 2)], { type: 'application/json' }));
+    a.download = 'picks.json';
+    a.click();
+  });
+</script>
+</html>

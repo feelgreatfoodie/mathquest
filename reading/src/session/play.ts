@@ -1,6 +1,6 @@
 import { createAwardQueue, type DenialHooks } from '../data/awardQueue';
 import type { Award } from '../data/pay';
-import type { ReadingRepo } from '../data/readingRepo';
+import type { ReadingCards, ReadingRepo } from '../data/readingRepo';
 import type { Book } from '../content/books';
 import type { PauseResult } from '../engine/ladder';
 import { chestBase, tapBase } from '../engine/gems';
@@ -21,7 +21,7 @@ const quietly = (p: Promise<unknown>) => void p.catch((e: { code?: string }) => 
 
 export async function createPlay(repo: ReadingRepo, kidId: string, opts: PlayOptions = {}) {
   const now = opts.now ?? Date.now;
-  const cards = await repo.loadCards(kidId).catch(() => ({}));
+  const cards = await repo.loadCards(kidId).catch((): ReadingCards => ({}));
   const sync = createCardSync(repo, kidId, cards);
   const queue = createAwardQueue(repo, localStorage, opts);
   let session: ReadingSession | null = null;
@@ -44,15 +44,17 @@ export async function createPlay(repo: ReadingRepo, kidId: string, opts: PlayOpt
     return queue.flush(kidId);
   };
 
+  const stepOf = (wordId: string): LadderStep => sync.cards[wordId]?.ladderStep ?? 0;
+
   return {
-    stepOf: (wordId: string): LadderStep => cards[wordId as keyof typeof cards] ? (cards as Record<string, { ladderStep: LadderStep }>)[wordId]!.ladderStep : 0,
+    stepOf,
     plan(book: Book): Pause[] {
       roll();
       return planPauses(book.pages, cards, sessionPauses);
     },
     async pause(bookId: string, wordId: string, result: PauseResult, promptToTapMs: number | null): Promise<number> {
       roll();
-      const ladderStep = this.stepOf(wordId);
+      const ladderStep = stepOf(wordId);
       const at = now();
       sessionPauses++;
       quietly(sync.record(wordId, result, at));

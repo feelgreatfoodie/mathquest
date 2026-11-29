@@ -13,6 +13,7 @@ describe('Reading in local mode', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     await act(async () => createRoot(host).render(createElement(App)));
+    await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
     expect(host.querySelector('[data-testid="rack"]'), host.textContent ?? '').not.toBeNull();
     expect(host.querySelector('[data-testid="gems"]')!.textContent).toBe('7');
     expect(host.textContent).toContain('Max + Pip');
