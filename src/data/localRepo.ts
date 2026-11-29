@@ -8,7 +8,7 @@ import type { CampDoc } from '../game/overworld/camp';
 import type { RegionId } from '../game/overworld/maps';
 import type { WorldState } from '../game/overworld/worldState';
 import type { GameModeId } from '../game/modes/types';
-import { newId, type Repo } from './repo';
+import { READING_DEFAULT_CAPS, newId, type ReadingSetup, type Repo } from './repo';
 
 const PREFIX = 'mathquest:v1';
 
@@ -288,6 +288,19 @@ export class LocalRepo implements Repo {
       clearInterval(timer);
     };
   }
+
+  async getKidFromServer(kidId: string): Promise<Kid | null> {
+    return this.getKid(kidId);
+  }
+
+  // Reading Quest runs on its own address, whose storage this app cannot reach, so offline mode has no switch.
+  async getReading(): Promise<ReadingSetup> {
+    return { on: false, ...READING_DEFAULT_CAPS };
+  }
+
+  async setReadingAccess(): Promise<void> {}
+
+  async setReadingCaps(): Promise<void> {}
 
   async deleteKid(kidId: string): Promise<void> {
     write('kids', read<Kid[]>('kids', []).filter((k) => k.id !== kidId));

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type FocusEvent } from 'react';
+import { ReadingPanel } from '../ReadingPanel';
 import { GiftsPanel } from '../GiftUi';
 import { SellingPanel } from '../SellUi';
 import { FACT_GROUPS, SKILL_CARDS, factId } from '../../engine/content';
@@ -990,6 +991,7 @@ function KidDetail({ usernamePanel, repo, kid: kidProp, onResumed, onSettings, o
       {usernamePanel}
       <KidPinPanel kid={kid} onSet={onPinSet} focus={focusPin} {...(onPinReset ? { onReset: onPinReset } : {})} />
       <KidPicturePinPanel kid={kid} onSet={onPicturePinSet} />
+      <ReadingPanel repo={repo} kid={kid} />
 
       <section className="panel settings" data-tour="settings">
         <h2>Settings for {kid.name}</h2>

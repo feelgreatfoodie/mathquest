@@ -6,6 +6,16 @@ import type { GameModeId } from '../game/modes/types';
 import type { VaultDeposit, VaultTerm } from '../game/vault';
 import type { CardMap, CardState, DeviceRecord, Family, GiftRecord, Kid, KidAvatar, KidGame, KidSettings, PurchaseLog, SessionLog } from '../engine/models';
 
+/** Reading Quest's two daily gem caps (reading/settings): full rate up to `fullRate` gems, half rate up to `halfRate`. */
+export interface ReadingCaps {
+  fullRate: number;
+  halfRate: number;
+}
+/** One kid's Reading Quest switch and caps, as Grown-ups shows them. */
+export type ReadingSetup = ReadingCaps & { on: boolean };
+/** The caps with no reading/settings doc. Reading holds the same numbers (reading/src/engine/constants.ts; a test keeps them equal). */
+export const READING_DEFAULT_CAPS: ReadingCaps = { fullRate: 60, halfRate: 100 };
+
 /** Storage boundary. Firestore in production; localStorage for offline demos and dev. */
 export interface Repo {
   readonly mode: 'firestore' | 'local';
@@ -106,6 +116,14 @@ export interface Repo {
    */
   watchKid(kidId: string, onKid: (kid: Kid | null, meta?: { live: boolean }) => void, opts?: { onError?: (e: Error) => void; pollMs?: number }): () => void;
   deleteKid(kidId: string): Promise<void>;
+  /** The kid as the server has it now, with no cached fallback: it throws when the server cannot be read. Offline mode reads its own copy. */
+  getKidFromServer(kidId: string): Promise<Kid | null>;
+  /** The Reading switch and caps of one kid. A missing access doc is off; a missing settings doc is the default caps. Offline mode: off. */
+  getReading(kidId: string): Promise<ReadingSetup>;
+  /** Writes reading/access = { on, at }: Reading Quest's off switch. Only a grown-up may. Offline mode does nothing. */
+  setReadingAccess(kidId: string, on: boolean): Promise<void>;
+  /** Writes reading/settings. Whole numbers, 1 <= fullRate <= halfRate <= 300. Offline mode does nothing. */
+  setReadingCaps(kidId: string, caps: ReadingCaps): Promise<void>;
   loadCards(kidId: string): Promise<CardMap>;
   saveCards(kidId: string, cards: CardState[]): Promise<void>;
   addSession(kidId: string, log: SessionLog): Promise<void>;

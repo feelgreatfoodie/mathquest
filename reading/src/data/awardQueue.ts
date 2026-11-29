@@ -1,0 +1,68 @@
+import { PENDING_AWARDS_MAX } from '../engine/constants';
+import type { Award } from './pay';
+import type { ReadingRepo } from './readingRepo';
+
+// Gems that wait for the server (plan D8, ruling 2). A gem transaction needs the server, so every award goes through here:
+// kept on the device, paid in order, one transaction each. Each keeps its id, so it pays once.
+
+const KEY = 'reading:v1:pendingAwards';
+
+interface Pending {
+  kidId: string;
+  award: Award;
+}
+
+export function createAwardQueue(repo: Pick<ReadingRepo, 'award'>, storage: Storage = localStorage) {
+  const load = (): Pending[] => {
+    try {
+      const list = JSON.parse(storage.getItem(KEY) ?? '[]') as unknown;
+      return Array.isArray(list) ? (list as Pending[]) : [];
+    } catch {
+      return [];
+    }
+  };
+  const save = (list: Pending[]) => storage.setItem(KEY, JSON.stringify(list));
+  let running: Promise<number> | null = null;
+
+  const drain = async (kidId: string): Promise<number> => {
+    let total = 0;
+    for (;;) {
+      const head = load().find((p) => p.kidId === kidId);
+      if (!head) return total;
+      try {
+        total += await repo.award(kidId, head.award);
+      } catch (e) {
+        // It stays at the head, so the order holds. The next flush tries again.
+        console.warn('reading: an award is waiting', (e as { code?: string }).code ?? (e as Error).message);
+        return total;
+      }
+      // Read again: an award may have been added while this one was being paid.
+      save(load().filter((p) => p.award.id !== head.award.id));
+    }
+  };
+
+  return {
+    /** Queues an award. False when 100 already wait: the new one is refused, and none is dropped to make room. */
+    add(kidId: string, award: Award): boolean {
+      if (award.base <= 0) return true;
+      const list = load();
+      if (list.length >= PENDING_AWARDS_MAX) {
+        console.warn(`reading: ${PENDING_AWARDS_MAX} awards are waiting, so a new one was refused`);
+        return false;
+      }
+      save([...list, { kidId, award }]);
+      return true;
+    },
+    /** Pays this kid's waiting awards, oldest first, until one fails. Returns the gems the server added. */
+    flush: function flush(kidId: string): Promise<number> {
+      // One drain at a time. A call during one drains again after it, so an award queued as it ended is not left behind.
+      if (running) return running.then(() => flush(kidId));
+      running = drain(kidId).finally(() => (running = null));
+      return running;
+    },
+    /** The gems still waiting, before any cap: the "+n waiting" badge. */
+    waiting(kidId: string): number {
+      return load().filter((p) => p.kidId === kidId).reduce((sum, p) => sum + p.award.base, 0);
+    },
+  };
+}

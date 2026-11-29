@@ -30,7 +30,7 @@ import { REGION_IDS, type RegionId } from '../game/overworld/maps';
 import type { WorldState } from '../game/overworld/worldState';
 import type { GameModeId } from '../game/modes/types';
 import { checkParentPin, setParentPin } from '../firebase';
-import { newId, type Repo } from './repo';
+import { READING_DEFAULT_CAPS, newId, type ReadingCaps, type ReadingSetup, type Repo } from './repo';
 
 const BATCH_MAX = 450;
 
@@ -88,6 +88,19 @@ export class FirestoreRepo implements Repo {
 
   private purchases(kidId: string) {
     return collection(this.db, 'families', this.uid, 'kids', kidId, 'purchases');
+  }
+
+  private readingCards(kidId: string) {
+    return collection(this.db, 'families', this.uid, 'kids', kidId, 'readingCards');
+  }
+
+  private readingSessions(kidId: string) {
+    return collection(this.db, 'families', this.uid, 'kids', kidId, 'readingSessions');
+  }
+
+  /** Reading Quest's docs under reading/: access (the off switch), state and settings. */
+  private readingDocs(kidId: string) {
+    return collection(this.db, 'families', this.uid, 'kids', kidId, 'reading');
   }
 
   async getFamily(): Promise<Family | null> {
@@ -436,7 +449,11 @@ export class FirestoreRepo implements Repo {
   }
 
   async deleteKid(kidId: string): Promise<void> {
-    for (const col of [this.cards(kidId), this.sessions(kidId)]) {
+    // The rules close a list of reading/ (each of its docs has its own match), so those three are deleted by name.
+    const batch = writeBatch(this.db);
+    for (const id of ['access', 'state', 'settings']) batch.delete(doc(this.readingDocs(kidId), id));
+    await batch.commit();
+    for (const col of [this.cards(kidId), this.sessions(kidId), this.readingCards(kidId), this.readingSessions(kidId)]) {
       const snap = await getDocs(col);
       for (let i = 0; i < snap.docs.length; i += BATCH_MAX) {
         const batch = writeBatch(this.db);
@@ -445,6 +462,29 @@ export class FirestoreRepo implements Repo {
       }
     }
     await deleteDoc(doc(this.kids(), kidId));
+  }
+
+  async getReading(kidId: string): Promise<ReadingSetup> {
+    const [access, settings] = await Promise.all([getDoc(doc(this.readingDocs(kidId), 'access')), getDoc(doc(this.readingDocs(kidId), 'settings'))]);
+    return {
+      on: access.data()?.on === true,
+      fullRate: (settings.data()?.fullRate as number | undefined) ?? READING_DEFAULT_CAPS.fullRate,
+      halfRate: (settings.data()?.halfRate as number | undefined) ?? READING_DEFAULT_CAPS.halfRate,
+    };
+  }
+
+  async setReadingAccess(kidId: string, on: boolean): Promise<void> {
+    await setDoc(doc(this.readingDocs(kidId), 'access'), { on, at: serverTimestamp() });
+  }
+
+  async setReadingCaps(kidId: string, caps: ReadingCaps): Promise<void> {
+    await setDoc(doc(this.readingDocs(kidId), 'settings'), { fullRate: caps.fullRate, halfRate: caps.halfRate, at: serverTimestamp() });
+  }
+
+  async getKidFromServer(kidId: string): Promise<Kid | null> {
+    // The server or nothing: the cached copy can be one write behind (see getKid), and a screen on resume must not go back.
+    const snap = await getDocFromServer(doc(this.kids(), kidId));
+    return snap.exists() ? normalizeKid(snap.data() as Kid) : null;
   }
 
   async loadCards(kidId: string): Promise<CardMap> {

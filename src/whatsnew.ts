@@ -15,6 +15,7 @@ export interface WhatsNewEntry {
 }
 
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  { pr: 94, text: 'Each player’s tab in the Grown-ups area has a new Reading Quest section: an on and off switch (off at first) and two daily limits for Reading gems. Removing a player also removes their Reading data. Math Quest also reads your gem count again when you come back to it, so gems added elsewhere show without a reload.', setting: true },
   { pr: 93, text: 'The base of Reading Quest, a second app for new readers at its own address, is in place and not yet turned on for anyone. It has the picture passcode sign-in, an empty comic rack with the gem count, and an off switch for each player. It changes no gems, XP or cards, and nothing changes in Math Quest.', behindTheScenes: true },
   { pr: 92, text: 'Lightning Round moves on by itself 2 seconds after a miss. The answer still shows with the gold "Type 12 to keep going" line, and typing it still goes to the next card at once. If you do not type it, the next card comes after 2 seconds. The time to answer a card is the same as before.' },
   { pr: 91, text: 'The gem count now matches your saved gems right after you use the vault. Putting gems in or taking them back could leave the old number on screen for a moment, so the Shop could say "Not enough gems" for something the screen said you could afford. If the Shop ever says Not enough gems, the count now updates to your saved gems at once. No gems were ever lost.' },

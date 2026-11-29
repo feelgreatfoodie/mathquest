@@ -28,6 +28,7 @@ import { FirstScreen } from './ui/screens/FirstScreen';
 import { applyCrt, readCrt } from './ui/pixel';
 import { mayHaveAuthSession } from './authHint';
 import { ParentArea, Setup } from './ui/screens/Parent';
+import { useResumeGems } from './ui/useResumeGems';
 import { PauseScreen } from './ui/screens/PauseScreen';
 import { PauseContext, usePause } from './ui/usePause';
 import { Run } from './ui/screens/Run';
@@ -290,13 +291,19 @@ export function App() {
   const pauseNow = usePause(repo, pauseKid?.id ?? null);
   pauseCheckRef.current = pauseNow.check;
 
+  /** How many stored games have been put on screen: a slower read started before the last one is dropped. */
+  const shows = useRef(0);
   /** Puts the stored game on screen for one kid. */
   const showGame = useCallback((kidId: string, game: KidGame) => {
+    shows.current++;
     setKids((ks) => ks.map((x) => (x.id === kidId ? { ...x, game } : x)));
   }, []);
 
   const showGameRef = useRef(showGame);
   showGameRef.current = showGame;
+
+  // Back to the front: gems added elsewhere since this screen was read (Reading Quest) show without a reload.
+  useResumeGems(repo, pauseKid?.id ?? null, screen.name, showGame, shows);
 
   /** After a refusal ("Not enough gems."), the stored game replaces the one on screen, so the screen can never stay above the server. */
   const resync = useCallback(

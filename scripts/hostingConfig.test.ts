@@ -65,6 +65,15 @@ describe('deploy commands', () => {
     expect(repoCommands().flatMap(deployProblems)).toEqual([]);
   });
 
+  // A checkout with no .firebaserc has no active project, so a script that does not name one fails there.
+  it('every package.json deploy, and release:min-version, names the project rezzed-mathquest', () => {
+    const scripts = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts;
+    const commands = Object.values(scripts).flatMap(deployCommands);
+    expect(commands.length).toBeGreaterThanOrEqual(2);
+    commands.push(scripts['release:min-version']!);
+    expect(commands.filter((c) => !/--project(\s+|=)rezzed-mathquest(\s|$)/.test(c))).toEqual([]);
+  });
+
   it('refuses a deploy with no --only', () => {
     for (const c of ['firebase deploy', 'npx firebase-tools@latest deploy --project x', 'firebase --project x deploy']) {
       expect(deployCommands(c).flatMap(deployProblems), c).toHaveLength(1);

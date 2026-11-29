@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 
 // families/{uid}/kids/{kidId}/reading/access = { on, at } is Reading Quest's off switch. Only this family's parent writes
-// it; the parent and the kid read it; every other doc under reading/ is closed. All names and ids are made up.
+// it; the parent and the kid read it; reading/state and reading/settings have their own blocks, and every other reading/ id is closed. All names and ids are made up.
 const RULES = readFileSync(process.env.RULES_FILE ?? 'firestore.rules', 'utf8');
 const FAM = 'fam-parent-uid';
 const OTHER_FAM = 'fam-other-uid';
@@ -91,14 +91,26 @@ describe('reading/access', () => {
 });
 
 describe('every other reading doc', () => {
-  it('is closed to the parent and the kid, read and write', async () => {
-    await seed(STATE, { a: 1 });
+  const OTHER = `families/${FAM}/kids/${KID}/reading/other`;
+  const stateDoc = () => ({ readingGemsToday: { date: '2026-11-28', earned: 0 }, reads: {}, recentAwardIds: [], updatedAt: serverTimestamp() });
+
+  it('is closed to the parent and the kid, read and write, and reading/ cannot be listed', async () => {
+    await seed(ACCESS, good());
+    await seed(OTHER, { a: 1 });
     for (const db of [parent(), kid()]) {
-      await assertFails(getDoc(doc(db, STATE)));
-      await assertFails(setDoc(doc(db, STATE), { a: 2 }));
+      await assertFails(getDoc(doc(db, OTHER)));
+      await assertFails(setDoc(doc(db, OTHER), { a: 2 }));
       await assertFails(setDoc(doc(db, `families/${FAM}/kids/${KID}/reading/new`), good()));
-      await assertFails(deleteDoc(doc(db, STATE)));
+      await assertFails(deleteDoc(doc(db, OTHER)));
       await assertFails(getDocs(collection(db, `families/${FAM}/kids/${KID}/reading`)));
     }
+  });
+
+  it('reading/state opens to the kid’s write only with access on', async () => {
+    await assertFails(setDoc(doc(kid(), STATE), stateDoc()));
+    await seed(ACCESS, { on: false, at: Timestamp.fromMillis(1) });
+    await assertFails(setDoc(doc(kid(), STATE), stateDoc()));
+    await seed(ACCESS, good());
+    await assertSucceeds(setDoc(doc(kid(), STATE), stateDoc()));
   });
 });
