@@ -19,9 +19,9 @@ beforeEach(() => {
 });
 
 describe('getKidWallet', () => {
-  it('reads the kid doc from the server and returns only gems, hero and displayName', async () => {
+  it('reads the kid doc from the server and returns only gems, hero, displayName and hasPicturePin', async () => {
     fs.getDocFromServer.mockResolvedValue(snap(KID));
-    expect(await getKidWallet({} as never, 'fam-1', 'kid-kip')).toEqual({ gems: 42, hero: 'dino', displayName: 'Kip' });
+    expect(await getKidWallet({} as never, 'fam-1', 'kid-kip')).toEqual({ gems: 42, hero: 'dino', displayName: 'Kip', hasPicturePin: false });
     expect(fs.getDocFromServer).toHaveBeenCalledWith('families/fam-1/kids/kid-kip');
     expect(fs.getDoc).not.toHaveBeenCalled();
   });
@@ -29,7 +29,12 @@ describe('getKidWallet', () => {
   it('falls back to the cached copy when the server cannot be reached', async () => {
     fs.getDocFromServer.mockRejectedValue(new Error('offline'));
     fs.getDoc.mockResolvedValue(snap(KID));
-    expect(await getKidWallet({} as never, 'fam-1', 'kid-kip')).toEqual({ gems: 42, hero: 'dino', displayName: 'Kip' });
+    expect(await getKidWallet({} as never, 'fam-1', 'kid-kip')).toEqual({ gems: 42, hero: 'dino', displayName: 'Kip', hasPicturePin: false });
+  });
+
+  it('takes hasPicturePin from the doc, true only for true', async () => {
+    fs.getDocFromServer.mockResolvedValue(snap({ ...KID, hasPicturePin: true }));
+    expect((await getKidWallet({} as never, 'fam-1', 'kid-kip'))?.hasPicturePin).toBe(true);
   });
 
   it('is null for a missing doc', async () => {
@@ -39,7 +44,7 @@ describe('getKidWallet', () => {
 
   it('reads 0 gems and the knight from a doc without them', async () => {
     fs.getDocFromServer.mockResolvedValue(snap({ name: 'Pip', game: { gems: 'lots' } }));
-    expect(await getKidWallet({} as never, 'fam-1', 'kid-pip')).toEqual({ gems: 0, hero: 'knight', displayName: 'Pip' });
+    expect(await getKidWallet({} as never, 'fam-1', 'kid-pip')).toEqual({ gems: 0, hero: 'knight', displayName: 'Pip', hasPicturePin: false });
   });
 
   it('imports firebase/firestore and nothing else', () => {

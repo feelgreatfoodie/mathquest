@@ -1,26 +1,49 @@
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { dataMode, getFirebase, kidClaims, kidOpenedByPad, signInKid, signOutParent } from '@mq/firebase';
-import { forgetTiles, readTiles, rememberTile } from '@mq/data/deviceTiles';
+import { dataMode, fetchPasscodeKind, fetchSigninMode, getFirebase, kidClaims, kidOpenedByPad, signInKid, signOutParent } from '@mq/firebase';
+import { forgetTiles, readTiles, rememberTile, type PasscodeKind } from '@mq/data/deviceTiles';
+import { applyPilotParam, signin2Active } from '@mq/data/signin2';
 import type { VersionGuard } from '@mq/data/versionGate';
 import { readingIsOn } from './data/access';
 import { readingGuard } from './data/guard';
 import { getKidWallet, type KidWallet } from './data/kidDoc';
+import { forgetTileKinds, rememberTileKind } from './data/tileKinds';
 import { Locked } from './ui/Locked';
 import { Rack } from './ui/Rack';
 import { SignIn } from './ui/SignIn';
+import { MQ_TEXT } from './ui/mqText';
 import { Problem, Loading, UpdateNotice } from './ui/Notices';
 
 type Screen = { name: 'boot' } | { name: 'signin' } | { name: 'locked' } | { name: 'rack'; wallet: KidWallet } | { name: 'problem' };
 
-/** The pad's sign-in in progress, kept until the wallet gives the hero for its tile. `remember` is false in school mode. */
-let pending: { username: string; remember: Promise<boolean> } | null = null;
+/** The pad's sign-in in progress, kept until the kid doc gives its tile the hero and the pad kind. `remember` is false in school mode. */
+let pending: { who: string; remember: Promise<boolean> } | null = null;
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'boot' });
   const [guard, setGuard] = useState<VersionGuard | null>(null);
   const [stale, setStale] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
+  // config/app.signin2, as the signinMode callable answers it. null = not asked yet, and no pad or tile shows until it is.
+  const [signin2, setSignin2] = useState<boolean | null>(null);
+
+  // Math Quest's read of the switch (src/App.tsx): once, when signed out, with 2.5 s before the legacy screen.
+  const signedOut = screen.name === 'signin';
+  useEffect(() => {
+    if (!signedOut || signin2 !== null) return;
+    let live = true;
+    applyPilotParam(location.search);
+    const give = (on: boolean) => {
+      if (live) setSignin2(on);
+    };
+    void Promise.race([fetchSigninMode(), new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), 2500))]).then(
+      (mode) => give(signin2Active(mode)),
+      () => give(false),
+    );
+    return () => {
+      live = false;
+    };
+  }, [signedOut, signin2]);
 
   useEffect(() => {
     if (dataMode !== 'firestore') {
@@ -53,8 +76,13 @@ export function App() {
         }
         const typed = pending;
         pending = null;
-        // A hero picture and the username, never a display name. deviceTiles drops a typed name that is not username-shaped.
-        if (typed && (await typed.remember)) rememberTile({ username: typed.username, hero: wallet.hero, color: 'blue', kind: 'pictures' });
+        // A hero picture and what was typed, never a display name from the kid doc. deviceTiles drops text that is not
+        // username-shaped. The pad kind is the kid doc's hasPicturePin, as Math Quest's faces take it.
+        if (typed && (await typed.remember)) {
+          const kind: PasscodeKind = wallet.hasPicturePin ? 'pictures' : 'digits';
+          rememberTile({ username: typed.who, hero: wallet.hero, color: 'blue', kind });
+          rememberTileKind(typed.who, kind);
+        }
         if (mine !== turn) return;
         setGuard(readingGuard(db));
         setScreen(on ? { name: 'rack', wallet } : { name: 'locked' });
@@ -81,27 +109,33 @@ export function App() {
   }, [guard]);
 
   if (stale) return <UpdateNotice />;
-  if (screen.name === 'boot') return <Loading />;
+  if (screen.name === 'boot' || (screen.name === 'signin' && signin2 === null)) return <Loading />;
   if (screen.name === 'problem') return <Problem />;
   if (screen.name === 'locked') return <Locked />;
   if (screen.name === 'rack') return <Rack wallet={screen.wallet} />;
   return (
     <SignIn
+      signin2={signin2 === true}
       tiles={readTiles()}
       error={pinError}
       onClearError={() => setPinError(null)}
-      onSubmit={(username, code) => {
+      kindOf={fetchPasscodeKind}
+      onSubmit={(who, code) => {
         setPinError(null);
-        const call = signInKid(username, code, 'username');
+        // Legacy sends the typed first name as `name`, as Math Quest's Landing does. signin2 sends a username.
+        const call = signin2 ? signInKid(who, code, 'username') : signInKid(who, code);
         // Set before the auth listener finishes its reads: it waits on `remember`.
-        pending = { username, remember: call.then((r) => r.remember, () => false) };
+        pending = { who, remember: call.then((r) => r.remember, () => false) };
         return call.then(
           () => true,
           (e: { message?: string; code?: string }) => {
             pending = null;
             // A grown-up forgot this device: no tile on it may stay.
-            if (e.code === 'functions/failed-precondition') forgetTiles();
-            setPinError(e.message ?? "That username and passcode didn't match.");
+            if (e.code === 'functions/failed-precondition') {
+              forgetTiles();
+              forgetTileKinds();
+            }
+            setPinError(e.message ?? (signin2 ? MQ_TEXT.usernameMismatch : MQ_TEXT.nameMismatch));
             return false;
           },
         );

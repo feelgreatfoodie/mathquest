@@ -24,6 +24,8 @@ const ALLOWED = new Set([
   'src/ui/sprites.tsx',
   'src/ui/itemSprites.ts',
   'src/ui/KeyGlyph.tsx',
+  'src/ui/PinPad.tsx', // Math Quest's digit passcode pad: the same dots, shake and error line
+  'src/ui/Keypad.tsx', // the keys PinPad renders
 ]);
 
 /** Named in the plan as never importable: each can write a kid's data. */
