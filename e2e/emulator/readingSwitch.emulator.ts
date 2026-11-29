@@ -71,13 +71,13 @@ test('a grown-up turns Reading on and sets the caps, and the player’s Reading 
   await openReading();
   await expect(reading.getByTestId('rack')).toBeVisible({ timeout: 20_000 });
 
-  // With 10 earned today the caps of 10 and 20 halve a first try: 1 gem, not 2.
+  // With 20 earned today the caps of 10 and 20 are used up: a first try, 1 gem below them, pays 0.
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const seeded = await fetch(`${FS}/${maya}/reading/state`, {
     method: 'PATCH',
     headers: OWNER,
-    body: JSON.stringify({ fields: { readingGemsToday: { mapValue: { fields: { date: { stringValue: today }, earned: { integerValue: '10' } } } }, reads: { mapValue: { fields: {} } }, recentAwardIds: { arrayValue: {} }, updatedAt: { timestampValue: now.toISOString() } } }),
+    body: JSON.stringify({ fields: { readingGemsToday: { mapValue: { fields: { date: { stringValue: today }, earned: { integerValue: '20' } } } }, reads: { mapValue: { fields: {} } }, recentAwardIds: { arrayValue: {} }, updatedAt: { timestampValue: now.toISOString() } } }),
   });
   expect(seeded.ok).toBe(true);
   const gems = async () => Number(((await read(maya)).fields as any).game.mapValue.fields.gems.integerValue);
@@ -87,8 +87,10 @@ test('a grown-up turns Reading on and sets the caps, and the player’s Reading 
   await expect(reading.getByTestId('pause')).toBeVisible({ timeout: 30_000 });
   const word = (await reading.getByTestId('word-slot').innerText()).replace(/\s/g, '').toLowerCase();
   await reading.locator(`[data-testid="choice"][data-word="${word}"]`).click();
-  const earned = async () => ((await read(`${maya}/reading/state`)).fields as any).readingGemsToday.mapValue.fields.earned.integerValue;
-  await expect.poll(earned, { timeout: 15_000 }).toBe('11');
-  expect(await gems()).toBe(before + 1);
+  const state = async () => (await read(`${maya}/reading/state`)).fields as any;
+  // The award is recorded when it is paid, even when it pays nothing.
+  await expect.poll(async () => (await state()).recentAwardIds.arrayValue.values?.length ?? 0, { timeout: 15_000 }).toBe(1);
+  expect((await state()).readingGemsToday.mapValue.fields.earned.integerValue).toBe('20');
+  expect(await gems()).toBe(before);
   await kidContext.close();
 });

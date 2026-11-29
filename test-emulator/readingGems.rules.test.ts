@@ -131,9 +131,9 @@ describe('the gem transaction', () => {
 
   it('counts a late award on the day it is paid, from today’s count', async () => {
     // The award was made yesterday and is paid now: it carries no day.
-    await seed(STATE, { readingGemsToday: { date: TODAY, earned: 30 }, reads: {}, recentAwardIds: [], updatedAt: Timestamp.fromMillis(1) });
+    await seed(STATE, { readingGemsToday: { date: TODAY, earned: 7 }, reads: {}, recentAwardIds: [], updatedAt: Timestamp.fromMillis(1) });
     await repo().award(KID, tap('late'));
-    expect(await today()).toEqual({ date: TODAY, earned: 32 });
+    expect(await today()).toEqual({ date: TODAY, earned: 9 });
   });
 
   it('starts the count at 0 on a new day', async () => {
