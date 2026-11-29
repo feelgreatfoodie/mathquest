@@ -95,25 +95,39 @@ describe('pausable words (VECTOR ruling, 2026-11-29)', () => {
   it('pause on hop, kick and hug, each with its own drawn picture (Flynn, 2026-11-29)', () => {
     const stops = BOOKS.flatMap((b) => b.pages.flatMap((p, i) => p.tokens.filter((t) => t.pausable && ACTIONS.includes(t.wordId!)).map((t) => `${b.id.slice(0, 2)} p${i + 1} ${t.text} ${t.distractors!.join(' ')}`)));
     expect(stops).toEqual([
-      '01 p4 hop. w-run w-nap',
+      '01 p4 hop. w-run w-kick',
       '02 p3 kick. w-hug w-nap',
       '02 p4 Kick, w-run w-hop',
       '02 p4 kick! w-run w-hop',
-      '02 p6 hug. w-nap w-hat',
-      '09 p2 hop w-nap w-run',
-      '09 p5 Hop, w-run w-nap',
-      '09 p5 hop! w-run w-nap',
+      '02 p6 hug. w-nap w-kick',
+      '09 p2 hop w-nap w-kick',
+      '09 p5 Hop, w-run w-kick',
+      '09 p5 hop! w-run w-kick',
     ]);
     for (const w of ACTIONS) expect(pics[w], w).toEqual({ kind: 'svg', file: `pictures/${w.slice(2)}.svg` });
   });
 
   it('pause at most once on "Kick, Max, kick!" and on "Hop, Kip, hop!"', () => {
-    const cards = Object.fromEntries(Object.keys(pics).map((w) => [w, { ...newCard(w, 0), stats: { pauses: 1, firstTry: 1, afterTryAgain: 0, afterHelp: 0, noTap: 0 } }]));
-    for (const [id, page] of [['02-max-can-kick', 3], ['09-hop-kip-hop', 4]] as const) {
-      const book = BOOKS.find((b) => b.id === id)!;
-      expect(book.pages[page]!.tokens.filter((t) => t.pausable)).toHaveLength(2);
-      expect(planPauses(book.pages, cards).filter((p) => p.page === page).length, id).toBeLessThanOrEqual(1);
+    // A device with no cards, every word paused before, every word learned, and only this page's word new.
+    const deck = (change: (w: string) => object) => Object.fromEntries(Object.keys(pics).map((w) => [w, { ...newCard(w, 0), ...change(w) }]));
+    const seen = { stats: { pauses: 1, firstTry: 1, afterTryAgain: 0, afterHelp: 0, noTap: 0 } };
+    for (const [id, page, word] of [['02-max-can-kick', 3, 'w-kick'], ['09-hop-kip-hop', 4, 'w-hop']] as const) {
+      const pages = BOOKS.find((b) => b.id === id)!.pages;
+      expect(pages[page]!.tokens.filter((t) => t.pausable)).toHaveLength(2);
+      const decks = { none: {}, seen: deck(() => seen), learned: deck(() => ({ ...seen, learned: true })), wordNew: deck((w) => (w === word ? {} : seen)) };
+      // The page on its own too, so nothing else in the book competes for the pause.
+      for (const [name, cards] of Object.entries(decks)) {
+        for (const from of [0, 2]) {
+          expect(planPauses(pages, cards, from).filter((p) => p.page === page).length, `${id} ${name} ${from}`).toBeLessThanOrEqual(1);
+          expect(planPauses([pages[page]!], cards, from), `${id} page alone ${name} ${from}`).toHaveLength(1);
+        }
+      }
     }
+  });
+
+  it('never show a drawn answer as the only drawing: at least 1 wrong answer is drawn too', () => {
+    const lone = BOOKS.flatMap((b) => tokens(b).filter((t) => t.pausable && pics[t.wordId!]!.kind === 'svg' && !t.distractors!.some((w) => pics[w]!.kind === 'svg')).map((t) => `${b.id} ${t.text}`));
+    expect(lone).toEqual([]);
   });
 
   it('have picture files that are plain shapes: no text, image, script, style, font or link', () => {
