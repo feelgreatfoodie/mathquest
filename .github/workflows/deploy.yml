@@ -45,7 +45,8 @@ jobs:
   # WebKit stays out: its specs (adventureFit.webkit.e2e.ts) are not verified on Linux yet.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The run on #97 took 29:13 of the old 30 minute limit.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
