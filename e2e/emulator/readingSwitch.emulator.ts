@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { FS, MAYA, OWNER, PROJECT, fields, seedFamily } from './seedSignin2';
+import { FS, MAYA, OWNER, PROJECT, fields, seedFamily, setSignin2 } from './seedSignin2';
 
 /**
  * The Reading switch and daily caps in Math Quest Grown-ups (plan D11), and the switch reaching Reading Quest. Runs against
@@ -21,7 +21,10 @@ test('a grown-up turns Reading on and sets the caps, and the player’s Reading 
   // The player's Reading first: locked, with no access doc.
   const kidContext = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
   const reading = await kidContext.newPage();
+  // Reading signs in by username (signin2 on). Math Quest's grown-up door below is the legacy title (signin2 off). Each
+  // part sets its own mode, so no earlier spec decides it.
   const openReading = async () => {
+    await setSignin2(true);
     await reading.goto(READING);
     await reading.getByLabel('Your username').or(reading.getByTestId('tile')).first().waitFor({ timeout: 20_000 });
     if (await reading.getByTestId('tile').count()) await reading.getByTestId('tile').click();
@@ -35,6 +38,7 @@ test('a grown-up turns Reading on and sets the caps, and the player’s Reading 
   await expect(reading.getByTestId('locked')).toBeVisible({ timeout: 20_000 });
 
   // The grown-up signs in as the seeded account, through the Auth emulator's popup.
+  await setSignin2(false);
   await page.goto('/');
   await page.getByTestId('title-grownups').click();
   const popupPromise = page.waitForEvent('popup');
