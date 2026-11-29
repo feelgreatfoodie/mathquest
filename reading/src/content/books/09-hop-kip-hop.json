@@ -40,7 +40,13 @@
      "text": "can"
     },
     {
-     "text": "hop"
+     "text": "hop",
+     "wordId": "w-hop",
+     "pausable": true,
+     "distractors": [
+      "w-nap",
+      "w-run"
+     ]
     },
     {
      "text": "on"
@@ -112,13 +118,25 @@
    "art": "09-hop-kip-hop-p5.svg",
    "tokens": [
     {
-     "text": "Hop,"
+     "text": "Hop,",
+     "wordId": "w-hop",
+     "pausable": true,
+     "distractors": [
+      "w-run",
+      "w-nap"
+     ]
     },
     {
      "text": "Kip,"
     },
     {
-     "text": "hop!"
+     "text": "hop!",
+     "wordId": "w-hop",
+     "pausable": true,
+     "distractors": [
+      "w-run",
+      "w-nap"
+     ]
     }
    ]
   },

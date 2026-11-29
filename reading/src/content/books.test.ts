@@ -90,9 +90,40 @@ describe('page art', () => {
 describe('pausable words (VECTOR ruling, 2026-11-29)', () => {
   const tokens = (b: (typeof BOOKS)[number]) => b.pages.flatMap((p) => p.tokens);
 
-  it('never pause on hop, kick or hug: an action has no clear still picture', () => {
-    const paused = BOOKS.flatMap(tokens).filter((t) => t.pausable).map((t) => t.wordId);
-    expect(paused.filter((w) => ['w-hop', 'w-kick', 'w-hug'].includes(w!))).toEqual([]);
+  const ACTIONS = ['w-hop', 'w-kick', 'w-hug'];
+
+  it('pause on hop, kick and hug, each with its own drawn picture (Flynn, 2026-11-29)', () => {
+    const stops = BOOKS.flatMap((b) => b.pages.flatMap((p, i) => p.tokens.filter((t) => t.pausable && ACTIONS.includes(t.wordId!)).map((t) => `${b.id.slice(0, 2)} p${i + 1} ${t.text} ${t.distractors!.join(' ')}`)));
+    expect(stops).toEqual([
+      '01 p4 hop. w-run w-nap',
+      '02 p3 kick. w-hug w-nap',
+      '02 p4 Kick, w-run w-hop',
+      '02 p4 kick! w-run w-hop',
+      '02 p6 hug. w-nap w-hat',
+      '09 p2 hop w-nap w-run',
+      '09 p5 Hop, w-run w-nap',
+      '09 p5 hop! w-run w-nap',
+    ]);
+    for (const w of ACTIONS) expect(pics[w], w).toEqual({ kind: 'svg', file: `pictures/${w.slice(2)}.svg` });
+  });
+
+  it('pause at most once on "Kick, Max, kick!" and on "Hop, Kip, hop!"', () => {
+    const cards = Object.fromEntries(Object.keys(pics).map((w) => [w, { ...newCard(w, 0), stats: { pauses: 1, firstTry: 1, afterTryAgain: 0, afterHelp: 0, noTap: 0 } }]));
+    for (const [id, page] of [['02-max-can-kick', 3], ['09-hop-kip-hop', 4]] as const) {
+      const book = BOOKS.find((b) => b.id === id)!;
+      expect(book.pages[page]!.tokens.filter((t) => t.pausable)).toHaveLength(2);
+      expect(planPauses(book.pages, cards).filter((p) => p.page === page).length, id).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('have picture files that are plain shapes: no text, image, script, style, font or link', () => {
+    const files = Object.values(pics).filter((p) => p.kind === 'svg').map((p) => p.file!);
+    expect(files.sort()).toEqual(['pictures/hop.svg', 'pictures/hug.svg', 'pictures/kick.svg']);
+    for (const f of files) {
+      const url = new URL(`../../public/${f}`, import.meta.url);
+      expect(existsSync(url), f).toBe(true);
+      expect(readFileSync(url, 'utf8'), f).not.toMatch(/<(text|image|script|style|title|desc|use|foreignObject)\b|href=|font|url\(|aria-label/i);
+    }
   });
 
   it('keep at least 2 pausable words in every book', () => {

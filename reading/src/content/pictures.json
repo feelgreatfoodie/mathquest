@@ -4,8 +4,8 @@
   "value": "🏃"
  },
  "w-hop": {
-  "kind": "emoji",
-  "value": "🦘"
+  "kind": "svg",
+  "file": "pictures/hop.svg"
  },
  "w-log": {
   "kind": "emoji",
@@ -20,16 +20,16 @@
   "value": "🐶"
  },
  "w-kick": {
-  "kind": "emoji",
-  "value": "🦵"
+  "kind": "svg",
+  "file": "pictures/kick.svg"
  },
  "w-net": {
   "kind": "emoji",
   "value": "🥅"
  },
  "w-hug": {
-  "kind": "emoji",
-  "value": "🤗"
+  "kind": "svg",
+  "file": "pictures/hug.svg"
  },
  "w-fox": {
   "kind": "emoji",

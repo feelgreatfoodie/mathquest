@@ -257,10 +257,12 @@ for (const size of SIZES) {
 }
 
 test('the word-to-picture sheet shows every entry', async ({ browser }) => {
-  const list = JSON.parse(readFileSync('reading/src/content/pictures.json', 'utf8')) as Record<string, { value?: string }>;
+  const list = JSON.parse(readFileSync('reading/src/content/pictures.json', 'utf8')) as Record<string, { value?: string; file?: string }>;
+  // A drawn picture shows as its file; the sheet has no server, so it is inlined.
+  const drawn = (file: string) => `<img width="96" height="96" src="data:image/svg+xml;base64,${readFileSync(`reading/public/${file}`).toString('base64')}">`;
   const context = await browser.newContext({ viewport: { width: 1180, height: 820 } });
   const page = await context.newPage();
-  const cells = Object.entries(list).map(([w, p]) => `<div><span>${p.value}</span><b>${w.slice(2)}</b></div>`).join('');
+  const cells = Object.entries(list).map(([w, p]) => `<div><span>${p.file ? drawn(p.file) : p.value}</span><b>${w.slice(2)}</b></div>`).join('');
   await page.setContent(`<meta charset="utf-8"><style>body{margin:20px;display:grid;grid-template-columns:repeat(5,1fr);gap:14px;font-family:system-ui}div{border:3px solid #111;display:flex;flex-direction:column;align-items:center;padding:8px}span{font-size:84px}b{font-size:30px}</style>${cells}`);
   await expect(page.locator('div')).toHaveCount(Object.keys(list).length);
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
