@@ -116,7 +116,10 @@ test('with no letter clips, help lights each letter, says the word, and a tap th
   await startBook(page);
   for (let i = 0; i < 40 && !(await page.getByTestId('pause').count()); i++) await page.clock.runFor(500);
   await expect(page.getByTestId('pause')).toHaveAttribute('data-phase', 'ask');
-  await page.clock.runFor(1100);
+  // Step 1 waits 2 s.
+  await page.clock.runFor(1500);
+  await expect(page.getByTestId('pause')).toHaveAttribute('data-phase', 'ask');
+  await page.clock.runFor(600);
   await expect(page.getByTestId('pause')).toHaveAttribute('data-phase', 'help');
   await expect(page.locator('.choice.glow')).toHaveCount(1);
   const target = await word(page);

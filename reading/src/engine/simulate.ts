@@ -33,7 +33,8 @@ export function simulate(sessions: number, tapMs: number | null, perDay: number,
       made++;
       const card = cards[p.wordId] ?? newCard(p.wordId, now);
       const inTime = tapMs === null || card.ladderStep === 0 || tapMs <= STEP_WAITS_MS[card.ladderStep];
-      const r = applyPause(card, { outcome: inTime ? 'firstTry' : 'afterHelp', unpromptedError: false }, marks[p.wordId], now + pauses);
+      // A late tap is still right and is the first one: it came after the narrator's line.
+      const r = applyPause(card, { outcome: inTime ? 'firstTry' : 'afterHelp', unpromptedError: false, helpedFirstTap: !inTime }, marks[p.wordId], now + pauses);
       cards[p.wordId] = r.card;
       marks[p.wordId] = r.mark;
       pauses++;

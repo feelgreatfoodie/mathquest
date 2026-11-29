@@ -10,6 +10,10 @@ export interface PauseState {
   wrong: number;
   /** A wrong tap before any help. */
   unpromptedError: boolean;
+  /** A wrong tap while the picture glowed. */
+  missedInHelp?: boolean;
+  /** The first tap came after the narrator's line and was right (ladder R4). */
+  helpedFirstTap?: boolean;
   outcome?: Outcome;
 }
 
@@ -17,8 +21,15 @@ export const startPause = (step: LadderStep): PauseState => ({ step, phase: 'ask
 
 export function tap(s: PauseState, right: boolean): PauseState {
   if (s.phase === 'done') return s;
-  if (right) return { ...s, phase: 'done', outcome: s.phase === 'help' ? 'afterHelp' : s.wrong ? 'afterTryAgain' : 'firstTry' };
-  if (s.phase === 'help') return s;
+  if (right) {
+    return {
+      ...s,
+      phase: 'done',
+      outcome: s.phase === 'help' ? 'afterHelp' : s.wrong ? 'afterTryAgain' : 'firstTry',
+      helpedFirstTap: s.phase === 'help' && !s.wrong && !s.missedInHelp,
+    };
+  }
+  if (s.phase === 'help') return { ...s, missedInHelp: true };
   return { ...s, wrong: s.wrong + 1, unpromptedError: true, phase: s.wrong ? 'help' : 'again' };
 }
 

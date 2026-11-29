@@ -87,7 +87,7 @@ export function Pause({ before, token, step, onDone }: Props) {
     }
     void say(right ? ['You', 'read', `${word}!`] : [word]);
     const t = setTimeout(
-      () => done.current({ outcome: state.outcome!, unpromptedError: state.unpromptedError }, right ? tapped.current : null),
+      () => done.current({ outcome: state.outcome!, unpromptedError: state.unpromptedError, helpedFirstTap: state.helpedFirstTap }, right ? tapped.current : null),
       AFTER_RIGHT_MS,
     );
     return () => clearTimeout(t);

@@ -16,9 +16,16 @@ describe('the pause (PDR 4.6)', () => {
     expect(tap(twice, true)).toMatchObject({ outcome: 'afterHelp', unpromptedError: true });
     expect(tap(stepEnded(startPause(2)), true)).toMatchObject({ outcome: 'afterHelp', unpromptedError: false });
   });
+  it('knows a right first tap after the narrator’s line from one that followed a miss (R4)', () => {
+    expect(tap(stepEnded(startPause(1)), true).helpedFirstTap).toBe(true);
+    expect(tap(tap(stepEnded(startPause(1)), false), true).helpedFirstTap).toBeFalsy();
+    expect(tap(tap(tap(startPause(1), false), false), true).helpedFirstTap).toBeFalsy();
+    expect(tap(startPause(1), true).helpedFirstTap).toBeFalsy();
+  });
+
   it('a wrong tap after help is not an unprompted error and changes nothing', () => {
     const s = stepEnded(startPause(1));
-    expect(tap(s, false)).toBe(s);
+    expect(tap(s, false)).toMatchObject({ phase: 'help', wrong: 0, unpromptedError: false });
   });
   it('at step 0 the narrator speaks first, so the step ending is no help', () => {
     const s = startPause(0);
