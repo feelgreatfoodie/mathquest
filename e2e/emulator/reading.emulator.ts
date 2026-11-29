@@ -1,15 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 // @ts-expect-error plain .mjs script, no types
 import { browserVisit } from '../../scripts/reading-live-probe.mjs';
-import { AUTH, FS, OWNER, PROJECT, call, fields } from './seedSignin2';
+import { AUTH, FS, OWNER, PROJECT, call, fields, setSignin2 } from './seedSignin2';
 
 /**
  * Reading Quest against the real server: the Auth, Firestore and Functions emulators (project demo-e2e), the real
  * kidSignIn and rules, and Reading's own dev server. `npm run test:e2e:emulator`. SCREENSHOTS=1 also writes the PNGs
  * under docs/screenshots/reading/. Names, ids, the email and the passcodes are made up.
+ *
+ * Kip has a picture PIN and a digit PIN. Dee has a digit PIN only. The sign-in screen follows Math Quest's rule.
  */
 const READING = `http://localhost:${Number(process.env.E2E_READING_PORT) || 5197}/`;
 const KIP = { id: 'kidkip000000000000004', name: 'Kip', username: 'kip_reads', pin: '4821', picture: 'cabi' };
+const DEE = { id: 'kiddee000000000000005', name: 'Dee', username: 'dee_reads', pin: '2753' };
+const LOCKED = 'Too many wrong tries. Ask a grown-up to open Grown-ups and tap Unlock.';
 const GAME = { xp: 300, gems: 42, streakDays: 1, lastPlayedDay: null, bestCombo: 2, heroes: ['knight', 'dino'], hero: 'dino' };
 const SIZES = { portrait: { width: 820, height: 1180 }, landscape: { width: 1180, height: 820 } };
 
@@ -35,6 +39,9 @@ async function seed(): Promise<string> {
   await call('setKidPin', idToken, { kidId: KIP.id, pin: KIP.pin });
   await call('setKidPicturePin', idToken, { kidId: KIP.id, picture: KIP.picture });
   await put(`usernames/${KIP.username}`, { familyUid: localId, kidId: KIP.id, createdAt: 1 });
+  await put(`families/${localId}/kids/${DEE.id}`, { id: DEE.id, name: DEE.name, createdAt: 1, hasPin: true, username: DEE.username, settings: { learner: 'reader' }, game: GAME });
+  await call('setKidPin', idToken, { kidId: DEE.id, pin: DEE.pin });
+  await put(`usernames/${DEE.username}`, { familyUid: localId, kidId: DEE.id, createdAt: 1 });
   return localId;
 }
 
@@ -52,11 +59,43 @@ const tapPictures = async (page: Page, letters: string) => {
   for (const l of letters) await page.locator(`.picture-key[data-icon="${l.charCodeAt(0) - 97}"]`).click();
 };
 
-async function signIn(page: Page) {
-  await page.getByLabel('Your username').fill(KIP.username);
+const typeDigits = async (page: Page, code: string) => {
+  for (const d of code) await page.locator('.keypad .key', { hasText: new RegExp(`^${d}$`) }).click();
+};
+
+/** Legacy mode: a typed first name, then the digit keypad. */
+async function typeName(page: Page, name: string) {
+  await page.getByLabel('First name').fill(name);
   await page.getByRole('button', { name: 'Next' }).click();
-  await tapPictures(page, KIP.picture);
 }
+async function signIn(page: Page, kid: { name: string; pin: string } = KIP) {
+  await typeName(page, kid.name);
+  await typeDigits(page, kid.pin);
+}
+
+/** signin2 mode: a username, then the pad passcodeKind names. */
+async function typeUsername(page: Page, username: string) {
+  await page.getByLabel('Your username').fill(username);
+  await page.getByRole('button', { name: 'Next' }).click();
+}
+
+/** Records whether a picture grid was ever in the document, however briefly. */
+const watchGrid = (page: Page) =>
+  page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('.picture-pad')) sessionStorage.setItem('saw-grid', '1');
+    }).observe(document, { childList: true, subtree: true });
+  });
+const sawGrid = (page: Page) => page.evaluate(() => sessionStorage.getItem('saw-grid'));
+
+const storeTile = (page: Page, username: string, kinds: Record<string, string> | null) =>
+  page.addInitScript(
+    ([tiles, k]) => {
+      localStorage.setItem('mathquest:v1:device-tiles', tiles!);
+      if (k) localStorage.setItem('reading:v1:tileKinds', k);
+    },
+    [JSON.stringify([{ username, hero: 'dino', color: 'blue', kind: 'pictures' }]), kinds ? JSON.stringify(kinds) : null],
+  );
 
 /** The document does not scroll, and every control and slot is wholly on screen. */
 async function fits(page: Page, shot: string) {
@@ -92,15 +131,15 @@ for (const [orientation, viewport] of Object.entries(SIZES)) {
       await expect(page.getByTestId('signin')).toBeVisible({ timeout: 20_000 });
       await expect(page.getByText(KIP.name, { exact: true })).toHaveCount(0);
       await fits(page, `signin-${size}`);
-      await page.getByLabel('Your username').fill(KIP.username);
-      await page.getByRole('button', { name: 'Next' }).click();
-      await expect(page.getByTestId('picture-pad')).toBeVisible();
+      await typeName(page, KIP.name);
+      await expect(page.locator('.keypad')).toBeVisible();
+      await expect(page.getByTestId('picture-pad')).toHaveCount(0);
       await fits(page, `pad-${size}`);
       // A wrong PIN stays on the pad with the server's line.
-      await tapPictures(page, 'aaaa');
-      await expect(page.getByRole('alert')).toContainText("didn't match", { timeout: 20_000 });
+      await typeDigits(page, '0000');
+      await expect(page.locator('.pad-panel .error')).toContainText("didn't match", { timeout: 20_000 });
       await fits(page, `pad-wrong-${size}`);
-      await tapPictures(page, KIP.picture);
+      await typeDigits(page, KIP.pin);
       await expect(page.getByTestId('locked')).toBeVisible({ timeout: 20_000 });
       await expect(page.getByRole('heading', { name: 'Ask a grown-up to turn on Reading' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Read this to me' })).toBeVisible();
@@ -162,10 +201,91 @@ for (const [orientation, viewport] of Object.entries(SIZES)) {
   });
 }
 
+test.describe('which pad', () => {
+  test.use({ viewport: SIZES.landscape });
+  test.beforeEach(async () => {
+    await seed();
+  });
+
+  test('a digits kid gets the keypad, a wrong PIN shakes, and the lockout line shows after 5 tries', async ({ page }) => {
+    await watchGrid(page);
+    await page.goto(READING);
+    await typeName(page, DEE.name);
+    const line = page.locator('.pad-panel .error');
+    for (let i = 0; i < 6; i++) {
+      const answered = page.waitForResponse((r) => r.url().endsWith('/kidSignIn') && r.request().method() === 'POST');
+      await typeDigits(page, '0000');
+      await answered;
+      await expect(line).toHaveText(i < 5 ? "That username and passcode didn't match." : LOCKED);
+      await expect(page.locator('.pin-dots.shake')).toHaveAttribute('aria-label', '0 of 4 digits');
+    }
+    expect(await sawGrid(page)).toBeNull();
+  });
+
+  test('a digits kid signs in, and their tile opens the keypad on the next open', async ({ page }) => {
+    await watchGrid(page);
+    const bodies: Record<string, unknown>[] = [];
+    page.on('request', (r) => {
+      if (r.url().endsWith('/kidSignIn') && r.method() === 'POST') bodies.push((JSON.parse(r.postData()!) as { data: Record<string, unknown> }).data);
+    });
+    await page.goto(READING);
+    await signIn(page, DEE);
+    await expect(page.getByTestId('locked')).toBeVisible({ timeout: 20_000 });
+    await page.reload();
+    await page.getByTestId('tile').click();
+    await typeDigits(page, DEE.pin);
+    await expect(page.getByTestId('locked')).toBeVisible({ timeout: 20_000 });
+    expect(bodies).toHaveLength(2);
+    for (const b of bodies) expect(b).not.toHaveProperty('username');
+    expect(await sawGrid(page)).toBeNull();
+  });
+
+  test('a tile from the first Reading build (kind pictures) opens the keypad and signs the digits kid in', async ({ page }) => {
+    await watchGrid(page);
+    await storeTile(page, DEE.username, null);
+    await page.goto(READING);
+    await page.getByTestId('tile').click();
+    await typeDigits(page, DEE.pin);
+    await expect(page.getByTestId('locked')).toBeVisible({ timeout: 20_000 });
+    expect(await sawGrid(page)).toBeNull();
+  });
+
+  test('a remembered pictures player gets the grid', async ({ page }) => {
+    await storeTile(page, KIP.username, { [KIP.username]: 'pictures' });
+    await page.goto(READING);
+    await page.getByTestId('tile').click();
+    await tapPictures(page, KIP.picture);
+    await expect(page.getByTestId('locked')).toBeVisible({ timeout: 20_000 });
+  });
+
+  test('signin2: passcodeKind gives a picture player the grid', async ({ page }) => {
+    await setSignin2(true);
+    await page.goto(READING);
+    await typeUsername(page, KIP.username);
+    await tapPictures(page, KIP.picture);
+    await expect(page.getByTestId('locked')).toBeVisible({ timeout: 20_000 });
+  });
+
+  test('signin2: a digits kid with a username gets the keypad, typed and from a tile', async ({ page }) => {
+    await setSignin2(true);
+    await watchGrid(page);
+    await page.goto(READING);
+    await typeUsername(page, DEE.username);
+    await typeDigits(page, DEE.pin);
+    await expect(page.getByTestId('locked')).toBeVisible({ timeout: 20_000 });
+    await page.reload();
+    await page.getByTestId('tile').click();
+    await typeDigits(page, DEE.pin);
+    await expect(page.getByTestId('locked')).toBeVisible({ timeout: 20_000 });
+    expect(await sawGrid(page)).toBeNull();
+  });
+});
+
 // The live probe's browser steps, against the emulator, so a renamed label or test id shows here and not at deploy.
 test('reading-live-probe’s visit reads locked, then the rack and its gems', async ({ browser }) => {
   const fam = await seed();
   const visit = browserVisit(browser, READING);
+  expect(await visit({ name: DEE.name, pin: DEE.pin })).toEqual({ screen: 'locked' });
   const kip = { name: KIP.username, picture: KIP.picture };
   expect(await visit(kip)).toEqual({ screen: 'locked' });
   await turnOn(fam);
