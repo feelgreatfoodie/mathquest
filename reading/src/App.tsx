@@ -105,7 +105,9 @@ export function App() {
         }
         const { familyUid, kidId } = claims;
         const repo = new FirestoreReadingRepo(db, familyUid);
-        const play = await createPlay(repo, kidId, { accessOn: () => accessOnServer(db, familyUid, kidId), onOff: () => setScreen({ name: 'locked' }) });
+        const play = await createPlay(repo, kidId, { accessOn: () => accessOnServer(db, familyUid, kidId), onOff: () => {
+          if (mine === turn) setScreen({ name: 'locked' });
+        } });
         if (mine !== turn) return;
         setScreen({ name: 'rack', wallet, kidId, repo, play, stillOn: () => readingIsOn(db, familyUid, kidId) });
       })().catch(() => {

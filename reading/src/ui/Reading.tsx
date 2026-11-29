@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { setVoicePolicy } from '@mq/ui/early/useSpeech';
-import { UiIcon } from '@mq/ui/sprites';
 import { wordText, type Book as BookData } from '../content/books';
 import { setBurstsMuted } from '../audio/bursts';
 import { setMuted, stop } from '../audio/narrator';
@@ -36,6 +35,8 @@ export function Reading({ repo, play, kidId, wallet }: Props) {
   const [grown, setGrown] = useState(false);
   const [muted, setMute] = useState(false);
   const [earned, setEarned] = useState(0);
+  // The words the child tapped in this reading: the end strip lists these, never one the narrator tapped.
+  const tapped = useRef<string[]>([]);
 
   const paidBy = useCallback(
     async (paying: Promise<number>) => {
@@ -71,11 +72,12 @@ export function Reading({ repo, play, kidId, wallet }: Props) {
 
   const start = (book: BookData) => {
     setEarned(0);
+    tapped.current = [];
     setView({ name: 'book', book, plan: play.plan(book), key: Date.now() });
   };
 
-  const finish = async (book: BookData, plan: Pause[]) => {
-    const words = plan.map((p) => wordText(book.pages[p.page]!.tokens[p.token]!).toLowerCase());
+  const finish = async (book: BookData) => {
+    const words = [...tapped.current];
     setView({ name: 'end', book, words, gems: 0 });
     const chest = await paidBy(play.finish(book.id));
     setView((v) => (v.name === 'end' ? { ...v, gems: chest } : v));
@@ -84,8 +86,13 @@ export function Reading({ repo, play, kidId, wallet }: Props) {
   return (
     <>
       <button type="button" className="mute" aria-pressed={muted} aria-label={muted ? 'Sound off. Turn sound on' : 'Sound on. Turn sound off'} onClick={toggleMute}>
-        <UiIcon name="speaker" size={26} />
-        {muted ? <span aria-hidden="true">off</span> : null}
+        {/* A music note: the speaker is the title reader's. */}
+        <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="M9 17V5l10-2v12" fill="none" />
+          <circle cx="6.5" cy="17.5" r="2.5" />
+          <circle cx="16.5" cy="15.5" r="2.5" />
+          {muted ? <path d="M3 3l18 18" strokeWidth="3" /> : null}
+        </svg>
       </button>
       {view.name === 'rack' ? (
         <Rack {...wallet} gems={gems} waiting={waiting} reads={reads} onBook={(book) => setView({ name: 'cover', book })} onGrownUps={() => setGrown(true)} />
@@ -98,8 +105,16 @@ export function Reading({ repo, play, kidId, wallet }: Props) {
           plan={view.plan}
           hero={wallet.displayName}
           stepOf={play.stepOf}
-          onPause={(wordId, result, ms) => void paidBy(play.pause(view.book.id, wordId, result, ms)).then((n) => setEarned((e) => e + n))}
-          onFinish={() => void finish(view.book, view.plan)}
+          gems={gems}
+          waiting={waiting}
+          onPause={(wordId, result, ms) => {
+            if (result.outcome !== 'noTap') {
+              const token = view.book.pages.flatMap((p) => p.tokens).find((t) => t.wordId === wordId)!;
+              tapped.current.push(wordText(token).toLowerCase());
+            }
+            void paidBy(play.pause(view.book.id, wordId, result, ms)).then((n) => setEarned((e) => e + n));
+          }}
+          onFinish={() => void finish(view.book)}
         />
       ) : (
         <End gems={view.gems + earned} words={view.words} hero={wallet.hero} onAgain={() => start(view.book)} onRack={() => setView({ name: 'rack' })} />

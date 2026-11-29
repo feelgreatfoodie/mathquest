@@ -15,12 +15,14 @@ interface Props {
   plan: Planned[];
   hero: string;
   stepOf: (wordId: string) => LadderStep;
+  gems: number;
+  waiting: number;
   onPause: (wordId: string, result: PauseResult, promptToTapMs: number | null) => void;
   onFinish: () => void;
 }
 
 /** One reading of a book: a page at a time, the narrator stopping at each planned word. */
-export function Book({ book, plan, hero, stepOf, onPause, onFinish }: Props) {
+export function Book({ book, plan, hero, stepOf, gems, waiting, onPause, onFinish }: Props) {
   const [index, setIndex] = useState(0);
   const [lit, setLit] = useState(-1);
   const [paused, setPaused] = useState<number | null>(null);
@@ -81,9 +83,11 @@ export function Book({ book, plan, hero, stepOf, onPause, onFinish }: Props) {
         before={words.slice(0, paused)}
         token={token}
         step={stepOf(token.wordId!)}
-        onDone={(result, ms) => {
+        gems={gems}
+        waiting={waiting}
+        onAnswer={(result, ms) => onPause(token.wordId!, result, ms)}
+        onDone={() => {
           answered.current.add(index);
-          onPause(token.wordId!, result, ms);
           setPaused(null);
           // The child's word is read: the narrator finishes the sentence.
           void narrate(paused + 1);

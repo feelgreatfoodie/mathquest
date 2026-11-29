@@ -1,53 +1,101 @@
-import { newCard } from '../engine/cards';
+import { newCard, type ReadingCard } from '../engine/cards';
 import { applyPause, type PauseResult, type SessionMark } from '../engine/ladder';
 import type { ReadingCards, ReadingRepo } from '../data/readingRepo';
 
 // The session's cards and their writes (addendum N1). The rules refuse a card whose counters are below the stored ones (a
-// second device got further), so the outcomes not yet confirmed are kept per word and applied to the server's card.
+// second device got further), so the outcomes not yet confirmed are kept per word and applied to the server's card. Each
+// outcome has an id and leaves the list by that id. One write per word is in flight at a time: a later write queued behind
+// a refused one could be accepted over the other device's counts.
 
 const RETRIES = 2;
 
 interface Outcome {
+  id: number;
   result: PauseResult;
   at: number;
+  /** The session it happened in: a mark does not carry into the next one. */
+  session: number;
+  /** The word's mark after it. */
+  mark: SessionMark | undefined;
 }
 
-export function createCardSync(repo: Pick<ReadingRepo, 'saveCard' | 'getCardFromServer'>, kidId: string, cards: ReadingCards) {
+export function createCardSync(repo: Pick<ReadingRepo, 'saveCard' | 'updateCard'>, kidId: string, cards: ReadingCards) {
   const unconfirmed = new Map<string, Outcome[]>();
   const marks = new Map<string, SessionMark | undefined>();
+  /** The last confirmed outcome: a merge starts from its mark. */
+  const confirmed = new Map<string, Outcome>();
   const tries = new Map<string, number>();
+  const queue = new Map<string, Promise<void>>();
+  /** Words whose card here is behind the server's. It is not written whole again until it is merged. */
+  const behind = new Set<string>();
+  let session = 0;
+  let ids = 0;
 
-  const confirm = (wordId: string, count: number) => unconfirmed.set(wordId, (unconfirmed.get(wordId) ?? []).slice(count));
+  const pending = (wordId: string) => unconfirmed.get(wordId) ?? [];
 
-  const recover = async (wordId: string): Promise<void> => {
+  const confirm = (wordId: string, done: Outcome[]) => {
+    const gone = new Set(done.map((o) => o.id));
+    unconfirmed.set(wordId, pending(wordId).filter((o) => !gone.has(o.id)));
+    const last = done.at(-1);
+    if (last) confirmed.set(wordId, last);
+  };
+
+  /** The outcomes, in order, on top of a card that does not have them. `from` is the outcome before them. */
+  const replay = (card: ReadingCard, outcomes: Outcome[], from: Outcome | undefined) => {
+    let last = from;
+    const marked: Outcome[] = [];
+    for (const o of outcomes) {
+      const climbed = applyPause(card, o.result, last?.session === o.session ? last.mark : undefined, o.at);
+      card = climbed.card;
+      last = { ...o, mark: climbed.mark };
+      marked.push(last);
+    }
+    return { card, marked, last };
+  };
+
+  const merge = async (wordId: string): Promise<void> => {
     const attempt = tries.get(wordId) ?? 0;
     if (attempt >= RETRIES) {
       console.warn(`reading: the card ${wordId} was not saved`);
       return;
     }
     tries.set(wordId, attempt + 1);
+    const taken = pending(wordId);
+    let applied: ReturnType<typeof replay> | undefined;
     try {
-      const pending = unconfirmed.get(wordId) ?? [];
-      let card = (await repo.getCardFromServer(kidId, wordId)) ?? newCard(wordId, pending[0]?.at ?? 0);
-      let mark: SessionMark | undefined;
-      for (const o of pending) ({ card, mark } = applyPause(card, o.result, mark, o.at));
-      cards[wordId] = card;
-      marks.set(wordId, mark);
-      await save(wordId, pending.length);
+      const written = await repo.updateCard(kidId, wordId, (server) => {
+        applied = replay(server ?? newCard(wordId, taken[0]?.at ?? 0), taken, confirmed.get(wordId));
+        return applied.card;
+      });
+      confirm(wordId, applied!.marked);
+      behind.delete(wordId);
+      // Outcomes recorded while the merge ran go on top of it.
+      const rest = replay(written, pending(wordId), applied!.last);
+      cards[wordId] = rest.card;
+      unconfirmed.set(wordId, rest.marked);
+      marks.set(wordId, rest.last?.session === session ? rest.last.mark : undefined);
     } catch (e) {
-      console.warn(`reading: the card ${wordId} was not read`, (e as { code?: string }).code ?? '');
+      console.warn(`reading: the card ${wordId} was not merged`, (e as { code?: string }).code ?? '');
     }
   };
 
-  const save = (wordId: string, count: number): Promise<void> =>
-    repo.saveCard(kidId, cards[wordId]!).then(
-      () => void confirm(wordId, count),
-      (e: { code?: string }) => {
-        if (e.code === 'permission-denied') return recover(wordId);
-        console.warn(`reading: the card ${wordId} was not saved`, e.code ?? '');
-        return undefined;
-      },
-    );
+  const push = async (wordId: string): Promise<void> => {
+    if (behind.has(wordId)) return merge(wordId);
+    const sent = pending(wordId);
+    if (!sent.length) return;
+    try {
+      await repo.saveCard(kidId, cards[wordId]!);
+      confirm(wordId, sent);
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (code !== 'permission-denied') {
+        console.warn(`reading: the card ${wordId} was not saved`, code ?? '');
+        return;
+      }
+      behind.add(wordId);
+      await merge(wordId);
+    }
+  };
 
   return {
     cards,
@@ -56,12 +104,19 @@ export function createCardSync(repo: Pick<ReadingRepo, 'saveCard' | 'getCardFrom
       const climbed = applyPause(cards[wordId] ?? newCard(wordId, at), result, marks.get(wordId), at);
       cards[wordId] = climbed.card;
       marks.set(wordId, climbed.mark);
-      const pending = [...(unconfirmed.get(wordId) ?? []), { result, at }];
-      unconfirmed.set(wordId, pending);
-      return save(wordId, pending.length);
+      unconfirmed.set(wordId, [...pending(wordId), { id: ++ids, result, at, session, mark: climbed.mark }]);
+      const last = queue.get(wordId);
+      // With nothing in flight the write goes out now, so a closed app still has it queued.
+      const next = last ? last.then(() => push(wordId)) : push(wordId);
+      queue.set(wordId, next);
+      void next.finally(() => {
+        if (queue.get(wordId) === next) queue.delete(wordId);
+      });
+      return next;
     },
     /** A new session: what the last one did to each word's count is settled. */
     newSession(): void {
+      session++;
       marks.clear();
     },
   };

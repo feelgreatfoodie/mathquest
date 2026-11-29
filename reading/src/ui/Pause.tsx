@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { UiIcon } from '@mq/ui/sprites';
 import { PICTURES, idWord, wordText, type Token } from '../content/books';
 import { burst } from '../audio/bursts';
+import { Wallet } from './Wallet';
 import { loadSounds, segments, spell, type Sounds } from '../audio/letterSounds';
 import { say } from '../audio/narrator';
 import { HELP_WAIT_MS, STEP_WAITS_MS, type LadderStep } from '../engine/constants';
@@ -12,7 +14,6 @@ import { gaveUp, startPause, stepEnded, tap, type PauseState } from '../engine/p
 const AFTER_RIGHT_MS = 1200;
 let sounds: Promise<Sounds> | null = null;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const playClip = (file: string) => new Audio(`/sounds/${file}`).play();
 
 function shuffled<T>(list: T[]): T[] {
   const out = [...list];
@@ -33,10 +34,16 @@ interface Props {
   before: string[];
   token: Token;
   step: LadderStep;
-  onDone: (result: PauseResult, promptToTapMs: number | null) => void;
+  /** The stored gem total, and the gems still waiting to be paid. */
+  gems: number;
+  waiting: number;
+  /** The pause has its result: paid and written now, so the counter rises while it is on screen. Called once. */
+  onAnswer: (result: PauseResult, promptToTapMs: number | null) => void;
+  /** The pause is over. */
+  onDone: () => void;
 }
 
-export function Pause({ before, token, step, onDone }: Props) {
+export function Pause({ before, token, step, gems, waiting: queued, onAnswer, onDone }: Props) {
   const word = wordText(token).toLowerCase();
   const wordId = token.wordId!;
   const choices = useMemo(() => shuffled([wordId, ...token.distractors!]), [wordId, token]);
@@ -47,10 +54,27 @@ export function Pause({ before, token, step, onDone }: Props) {
   const tapped = useRef<number | null>(null);
   const done = useRef(onDone);
   done.current = onDone;
+  const answer = useRef(onAnswer);
+  answer.current = onAnswer;
 
+  // The help that is running, as the function that stops it: the child's answer and the closing of the pause call it, so the
+  // narrator never talks over "You read ...!" or the next sentence.
+  const stopHelp = useRef<() => void>(() => undefined);
   const model = () => {
+    stopHelp.current();
+    let cancelled = false;
+    let clip: HTMLAudioElement | null = null;
+    stopHelp.current = () => {
+      cancelled = true;
+      clip?.pause();
+      setLit(-1);
+    };
+    const play = (file: string) => {
+      clip = new Audio(`/sounds/${file}`);
+      return clip.play();
+    };
     sounds ??= loadSounds();
-    void sounds.then((s) => spell(word, s, { light: setLit, play: playClip, say: (w) => say(['This', 'says', `${w}.`]), wait }));
+    void sounds.then((s) => spell(word, s, { light: setLit, play, say: (w) => say(['This', 'says', `${w}.`]), wait }, () => cancelled));
   };
 
   useEffect(() => {
@@ -58,6 +82,7 @@ export function Pause({ before, token, step, onDone }: Props) {
     opened.current = Date.now();
     // Step 0: the narrator says the word at once.
     if (step === 0) model();
+    return () => stopHelp.current();
   }, []);
 
   // The waits: the ladder step's, then the help wait. A wrong tap starts neither again.
@@ -80,20 +105,20 @@ export function Pause({ before, token, step, onDone }: Props) {
       return () => clearTimeout(t);
     }
     if (state.phase !== 'done') return;
+    stopHelp.current();
     const right = state.outcome !== 'noTap';
     if (right) {
       burst('pow');
       burst('bark');
     }
     void say(right ? ['You', 'read', `${word}!`] : [word]);
-    const t = setTimeout(
-      () => done.current({ outcome: state.outcome!, unpromptedError: state.unpromptedError, helpedFirstTap: state.helpedFirstTap }, right ? tapped.current : null),
-      AFTER_RIGHT_MS,
-    );
+    answer.current({ outcome: state.outcome!, unpromptedError: state.unpromptedError, helpedFirstTap: state.helpedFirstTap }, right ? tapped.current : null);
+    const t = setTimeout(() => done.current(), AFTER_RIGHT_MS);
     return () => clearTimeout(t);
   }, [state.phase]);
 
   const pick = (choice: string) => {
+    if (state.phase === 'done') return;
     const right = choice === wordId;
     if (right) tapped.current = Date.now() - opened.current;
     else {
@@ -107,6 +132,7 @@ export function Pause({ before, token, step, onDone }: Props) {
   const finished = state.phase === 'done' && state.outcome !== 'noTap';
   return (
     <main className="screen pause" data-testid="pause" data-phase={state.phase}>
+      <Wallet gems={gems} waiting={queued} />
       <p className="story so-far">
         {before.join(' ')} <span className="word-slot" data-testid="word-slot">{parts.map((p, i) => <span key={i} className={i === lit ? 'lit' : ''}>{p}</span>)}</span>
       </p>
@@ -129,6 +155,13 @@ export function Pause({ before, token, step, onDone }: Props) {
         ))}
       </div>
       {finished ? <div className="pow" aria-hidden="true">POW!</div> : null}
+      {finished
+        ? [0, 1].map((i) => (
+            <span key={i} className="fly" aria-hidden="true" style={{ '--i': i } as CSSProperties}>
+              <UiIcon name="gem" size={48} />
+            </span>
+          ))
+        : null}
     </main>
   );
 }

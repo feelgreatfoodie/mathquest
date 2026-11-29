@@ -5,6 +5,7 @@ import { say } from '../audio/narrator';
 import { CoverArt } from './Cover';
 import { GrownUpLock } from './GrownUpLock';
 import { Max } from './Max';
+import { Wallet } from './Wallet';
 
 const SLOTS = 10;
 /** Books 1, 2 and 9 sit in their issue's slot. The others sleep until R1c. */
@@ -37,13 +38,7 @@ export function Rack({ hero, displayName, gems, waiting, reads, onBook, onGrownU
         >
           <UiIcon name="speaker" size={32} />
         </button>
-        <div className="wallet">
-          {waiting > 0 ? <span className="waiting" data-testid="waiting">+{waiting} waiting</span> : null}
-          <div className="panel gems" data-testid="gems" aria-label={`${gems} gems`}>
-            <UiIcon name="gem" size={34} />
-            <span>{gems}</span>
-          </div>
-        </div>
+        <Wallet gems={gems} waiting={waiting} />
       </header>
       <div className="rack-body">
         <aside className="panel team">

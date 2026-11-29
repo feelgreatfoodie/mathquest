@@ -11,6 +11,15 @@ describe('letter sounds', () => {
     expect(await loadSounds((async () => Promise.reject(new Error('offline'))) as never)).toEqual({});
   });
 
+  it('gives up on the manifest after 1 s', async () => {
+    vi.useFakeTimers();
+    let got: unknown = 'waiting';
+    void loadSounds((() => new Promise(() => undefined)) as never).then((s) => (got = s));
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+    expect(got).toEqual({});
+  });
+
   it('reads the manifest', async () => {
     expect(await loadSounds(res(true, { h: 'h.mp3' }))).toEqual({ h: 'h.mp3' });
   });

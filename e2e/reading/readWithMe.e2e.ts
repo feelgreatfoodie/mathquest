@@ -114,7 +114,8 @@ test('with no letter clips, help lights each letter, says the word, and a tap th
   await page.clock.install();
   await open(page, runAt(1));
   await startBook(page);
-  for (let i = 0; i < 40 && !(await page.getByTestId('pause').count()); i++) await page.clock.runFor(500);
+  // Small steps: the pause has been open under 100 ms when the loop stops.
+  for (let i = 0; i < 200 && !(await page.getByTestId('pause').count()); i++) await page.clock.runFor(100);
   await expect(page.getByTestId('pause')).toHaveAttribute('data-phase', 'ask');
   // Step 1 waits 2 s.
   await page.clock.runFor(1500);
@@ -265,4 +266,95 @@ test('the word-to-picture sheet shows every entry', async ({ browser }) => {
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pictures.png` });
   await context.close();
+});
+
+test('the end strip lists only words the child tapped (S3)', async ({ page }) => {
+  await page.clock.install();
+  await open(page, runAt(1));
+  await startBook(page);
+  const run = async (until: () => Promise<boolean>) => {
+    for (let i = 0; i < 100 && !(await until()); i++) await page.clock.runFor(250);
+  };
+  await run(async () => (await page.getByTestId('pause').count()) > 0);
+  // No tap: the narrator taps it.
+  const skipped = await word(page);
+  await run(async () => (await page.getByTestId('pause').count()) === 0);
+  const tapped: string[] = [];
+  for (;;) {
+    await run(async () => (await page.locator('[data-testid="pause"][data-phase="ask"], [data-testid="end"]').count()) > 0);
+    if (await page.getByTestId('end').count()) break;
+    tapped.push(await word(page));
+    await right(page);
+    await run(async () => (await page.getByTestId('pause').count()) === 0);
+  }
+  expect(tapped).not.toContain(skipped);
+  const chips = await page.locator('.chip').allInnerTexts();
+  expect(chips.map((c) => c.toLowerCase())).toEqual(tapped);
+});
+
+const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
+
+test('mute sits in the corner on every screen, with its own icon (V1)', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]!);
+  await open(page, runAt(1));
+  const inCorner = async () => {
+    const b = await box(page, '.mute');
+    const size = page.viewportSize()!;
+    expect(Math.min(b.x, size.width - b.x - b.width)).toBeLessThan(24);
+    expect(Math.min(b.y, size.height - b.y - b.height)).toBeLessThan(24);
+  };
+  await expect(page.getByTestId('rack')).toBeVisible({ timeout: 20_000 });
+  await inCorner();
+  const reader = await page.getByRole('button', { name: 'Read the titles to me' }).innerHTML();
+  expect(await page.locator('.mute').innerHTML()).not.toBe(reader);
+  await startBook(page);
+  await inCorner();
+  await toPause(page);
+  await inCorner();
+});
+
+test('the paused word glows yellow and grows, still for reduced motion (V2)', async ({ page }) => {
+  await open(page, runAt(1));
+  await startBook(page);
+  await toPause(page);
+  const look = () =>
+    page.getByTestId('word-slot').evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { bg: s.backgroundColor, shadow: s.boxShadow, animation: s.animationName, scale: new DOMMatrix(s.transform).a };
+    });
+  await expect.poll(async () => (await look()).scale).toBeGreaterThan(1.15);
+  const moving = await look();
+  expect(moving.bg).toBe('rgb(255, 241, 118)');
+  expect(moving.shadow).toContain('rgb(255, 241, 118)');
+  expect(moving.animation).toBe('grow');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect((await look()).animation).toBe('none');
+});
+
+test('the pause shows the gem counter, and the gems fly to it (V3)', async ({ page }) => {
+  await open(page, { ...runAt(1), [`reading:v1:${KID}:gems`]: '10' });
+  await startBook(page);
+  await toPause(page);
+  await expect(gems(page)).toHaveText('10');
+  const counter = await box(page, '[data-testid="gems"]');
+  expect(counter.y).toBeLessThan(40);
+  await right(page);
+  await expect(page.locator('.fly')).toHaveCount(2);
+  if (SHOTS) {
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: `${SHOTS}/pause-right-1024x768.png` });
+  }
+  await expect(gems(page)).toHaveText('12');
+  await expect(page.getByTestId('pause')).toBeVisible();
+});
+
+test('in portrait the art panel fits the art, with no half-empty panel (V4)', async ({ page }) => {
+  await page.setViewportSize(SIZES[0]!);
+  await open(page, runAt(1));
+  await startBook(page);
+  await expect(page.getByTestId('page-art').locator('svg')).toBeVisible();
+  const art = await box(page, '[data-testid="page-art"]');
+  expect(art.width / art.height).toBeGreaterThan(2);
+  expect(art.width / art.height).toBeLessThan(2.27);
+  expect((await box(page, '.page .story')).height).toBeLessThan(400);
 });
