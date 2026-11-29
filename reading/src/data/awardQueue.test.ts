@@ -122,7 +122,7 @@ describe('the local mirror', () => {
     await repo.saveCard(KID, card);
     await repo.appendEvents(KID, { id: 's-1', startedAt: 1, endedAt: 1, bookIds: [], events: [] });
     expect(await repo.loadCards(KID)).toEqual({ 'w-hop': card });
-    expect(await repo.loadSettings(KID)).toEqual({ fullRate: 60, halfRate: 100 });
+    expect(await repo.loadSettings(KID)).toEqual({ fullRate: 15, halfRate: 30 });
     expect(localStorage.getItem(`reading:v1:${KID}:session:s-1`)).not.toBeNull();
   });
 });

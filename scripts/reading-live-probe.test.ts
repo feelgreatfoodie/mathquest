@@ -40,8 +40,8 @@ function fakeDb(initial: Record<string, Data> = {}) {
 const goodSite = (db: ReturnType<typeof fakeDb>) => async () =>
   db.docs.get(`${KID}/reading/access`)?.on === true ? { screen: 'rack', gems: String((db.docs.get(KID)!.game as { gems: number }).gems) } : { screen: 'locked' };
 
-/** What a first-try pause does on a site that behaves: 2 gems on the kid doc and 2 earned today, only with access on. */
-const payTwo = async (db: ReturnType<typeof fakeDb>, gems = 2) => {
+/** What a first-try pause does on a site that behaves: 1 gem on the kid doc and 1 earned today, only with access on. */
+const payOne = async (db: ReturnType<typeof fakeDb>, gems = 1) => {
   if (db.docs.get(`${KID}/reading/access`)?.on !== true) return;
   const kid = db.docs.get(KID)!;
   const game = kid.game as { gems: number };
@@ -51,10 +51,10 @@ const payTwo = async (db: ReturnType<typeof fakeDb>, gems = 2) => {
 type Hooks = { paid: () => Promise<void>; off: () => Promise<void> };
 /** A first pause that pays, then a second one made after access went off, which locks and pays nothing. */
 const goodPlay = (db: ReturnType<typeof fakeDb>) => async (_who: unknown, hooks: Hooks) => {
-  await payTwo(db);
+  await payOne(db);
   await hooks.paid();
   await hooks.off();
-  await payTwo(db);
+  await payOne(db);
   return { screen: 'locked' };
 };
 
@@ -70,16 +70,16 @@ describe('reading-live-probe, the pauses', () => {
     expect(seen).toEqual([{ name: 'zprobeabc', picture: expect.stringMatching(/^[a-i]{4}$/) }, true]);
   });
 
-  it('fails when the first-try pause pays anything but 2', async () => {
-    for (const paid of [0, 1, 3]) {
+  it('fails when the first-try pause pays anything but 1', async () => {
+    for (const paid of [0, 2, 3]) {
       const db = fakeDb({ 'meta/parentCount': { count: 3 } });
       const r = await run(db, goodSite(db), async (_who, hooks) => {
-        await payTwo(db, paid);
+        await payOne(db, paid);
         await hooks.paid();
         await hooks.off();
         return { screen: 'locked' };
       });
-      expect(r.problems[0], String(paid)).toMatch(new RegExp(`first-try pause: gems ${37 + paid}, want 39`));
+      expect(r.problems[0], String(paid)).toMatch(new RegExp(`first-try pause: gems ${37 + paid}, want 38`));
       expect([...db.docs.keys()]).toEqual(['meta/parentCount']);
     }
   });
@@ -87,14 +87,14 @@ describe('reading-live-probe, the pauses', () => {
   it('fails when the pause after access off pays, or does not lock', async () => {
     const db = fakeDb({ 'meta/parentCount': { count: 3 } });
     const r = await run(db, goodSite(db), async (_who, hooks) => {
-      await payTwo(db);
+      await payOne(db);
       await hooks.paid();
       await hooks.off();
       const kid = db.docs.get(KID)!;
-      db.docs.set(KID, { ...kid, game: { ...(kid.game as object), gems: 41 } });
+      db.docs.set(KID, { ...kid, game: { ...(kid.game as object), gems: 40 } });
       return { screen: 'rack' };
     });
-    expect(r.problems).toEqual(['access off: got rack, want locked', 'access off: gems 41, want 39']);
+    expect(r.problems).toEqual(['access off: got rack, want locked', 'access off: gems 40, want 38']);
   });
 
   it('fails when anything on the kid doc but game.gems changes during the pauses', async () => {

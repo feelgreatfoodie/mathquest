@@ -1,16 +1,14 @@
 // Every ladder, pause, gem and session number of Reading Quest (PDR 4.5 to 4.8, plan D7). One file, so a change to a
 // number is one line.
 
-/** How long the narrator waits at each ladder step before saying the word, in ms. */
-export const STEP_WAITS_MS = [0, 2000, 3000, 4000, 5000] as const;
 export type LadderStep = 0 | 1 | 2 | 3 | 4;
 export const TOP_STEP: LadderStep = 4;
-/** After the narrator says the word, how long before it taps for the child. */
-export const HELP_WAIT_MS = 8000;
+/** After a wrong tap the tiles dim and take no tap for this long, then "Try again!". */
+export const DIM_MS = 2000;
+/** How long a pause is open before the "?" button shows. */
+export const HINT_AFTER_MS = 30_000;
 /** Sessions with only first-try pauses at one step before a word moves up. */
 export const CLEAN_SESSIONS_PER_STEP = 2;
-/** The steps at which a right first tap after the narrator's line is as clean as a first try (ladder R4). */
-export const HELPED_TAP_STEPS: readonly number[] = [1, 2, 3];
 /** Different days with a first try at the top step before a word is learned. */
 export const LEARNED_DAYS = 2;
 export const FIRST_TRY_DAYS_KEPT = 5;
@@ -31,11 +29,13 @@ export const LEARNED_PER_LEARNING = 4;
 export const LEARNING_PAUSES_PER_BOOK = 1;
 
 /** Gems for one pause, by outcome (PDR 4.7). */
-export const TAP_GEMS = { firstTry: 2, afterTryAgain: 1, afterHelp: 1, noTap: 0 } as const;
-export const CHEST_MIN = 3;
-export const CHEST_MAX = 8;
+export const TAP_GEMS = { firstTry: 1, afterTryAgain: 0, afterHelp: 0, noTap: 0 } as const;
+export const CHEST_MIN = 1;
+export const CHEST_MAX = 3;
+/** The largest base a queued award may hold: a chest queued before 2026-11-29 has up to 8, and is still paid in full. */
+export const AWARD_BASE_MAX = 8;
 /** The daily caps with no reading/settings doc. */
-export const DEFAULT_CAPS = { fullRate: 60, halfRate: 100 } as const;
+export const DEFAULT_CAPS = { fullRate: 15, halfRate: 30 } as const;
 /** The most the rules let `readingGemsToday.earned` hold. */
 export const EARNED_MAX = 1000;
 

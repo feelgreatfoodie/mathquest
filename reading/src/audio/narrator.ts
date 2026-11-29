@@ -11,6 +11,7 @@ const CHAR_MS = 75;
 
 let muted = false;
 export const setMuted = (on: boolean) => (muted = on);
+export const isMuted = () => muted;
 
 export const wordStarts = (words: readonly string[]): number[] => words.map((_, i) => words.slice(0, i).reduce((n, w) => n + w.length + 1, 0));
 export const wordTimings = (words: readonly string[], charMs = CHAR_MS / RATE): number[] =>

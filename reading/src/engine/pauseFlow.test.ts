@@ -1,40 +1,56 @@
 import { describe, expect, it } from 'vitest';
-import { gaveUp, startPause, stepEnded, tap } from './pauseFlow';
+import { dimEnded, hint, startPause, tap } from './pauseFlow';
 
-describe('the pause (PDR 4.6)', () => {
+const wrong = () => tap(startPause(), false);
+
+describe('the pause', () => {
   it('a right tap with nothing before it is a first try', () => {
-    expect(tap(startPause(1), true)).toMatchObject({ phase: 'done', outcome: 'firstTry', unpromptedError: false });
-  });
-  it('one wrong tap gives "Try again", then a right tap counts as after "Try again"', () => {
-    const s = tap(startPause(2), false);
-    expect(s.phase).toBe('again');
-    expect(tap(s, true)).toMatchObject({ outcome: 'afterTryAgain', unpromptedError: true });
-  });
-  it('a second wrong tap or the end of the step brings help, and a tap then is after help', () => {
-    const twice = tap(tap(startPause(2), false), false);
-    expect(twice.phase).toBe('help');
-    expect(tap(twice, true)).toMatchObject({ outcome: 'afterHelp', unpromptedError: true });
-    expect(tap(stepEnded(startPause(2)), true)).toMatchObject({ outcome: 'afterHelp', unpromptedError: false });
-  });
-  it('knows a right first tap after the narrator’s line from one that followed a miss (R4)', () => {
-    expect(tap(stepEnded(startPause(1)), true).helpedFirstTap).toBe(true);
-    expect(tap(tap(stepEnded(startPause(1)), false), true).helpedFirstTap).toBeFalsy();
-    expect(tap(tap(tap(startPause(1), false), false), true).helpedFirstTap).toBeFalsy();
-    expect(tap(startPause(1), true).helpedFirstTap).toBeFalsy();
+    expect(tap(startPause(), true)).toMatchObject({ phase: 'done', outcome: 'firstTry', unpromptedError: false });
   });
 
-  it('a wrong tap after help is not an unprompted error and changes nothing', () => {
-    const s = stepEnded(startPause(1));
-    expect(tap(s, false)).toMatchObject({ phase: 'help', wrong: 0, unpromptedError: false });
-  });
-  it('at step 0 the narrator speaks first, so the step ending is no help', () => {
-    const s = startPause(0);
-    expect(stepEnded(s)).toBe(s);
-    expect(tap(s, true).outcome).toBe('firstTry');
-  });
-  it('no tap is noTap, and a finished pause takes no more taps', () => {
-    const s = gaveUp(stepEnded(startPause(1)));
-    expect(s).toMatchObject({ phase: 'done', outcome: 'noTap' });
+  it('a wrong tap dims, and a dimmed pause takes no tap', () => {
+    const s = wrong();
+    expect(s).toMatchObject({ phase: 'dim', wrong: 1, unpromptedError: true });
     expect(tap(s, true)).toBe(s);
+    expect(tap(s, false)).toBe(s);
+  });
+
+  it('after the dim it is "Try again", and a right tap then counts as after "Try again"', () => {
+    const s = dimEnded(wrong());
+    expect(s.phase).toBe('again');
+    expect(tap(s, true)).toMatchObject({ phase: 'done', outcome: 'afterTryAgain', unpromptedError: true });
+  });
+
+  it('a second wrong tap dims again, with no help', () => {
+    const s = tap(dimEnded(wrong()), false);
+    expect(s).toMatchObject({ phase: 'dim', wrong: 2 });
+    expect(tap(dimEnded(s), true).outcome).toBe('afterTryAgain');
+  });
+
+  it('ends the dim only from the dim', () => {
+    for (const s of [startPause(), dimEnded(wrong()), tap(startPause(), true)]) expect(dimEnded(s)).toBe(s);
+  });
+
+  it('a hint makes the pause after help, in ask and again', () => {
+    for (const s of [startPause(), dimEnded(wrong())]) expect(hint(s)).toMatchObject({ phase: s.phase, hints: 1 });
+    expect(tap(hint(startPause()), true)).toMatchObject({ outcome: 'afterHelp', unpromptedError: false });
+    expect(tap(hint(hint(startPause())), true).outcome).toBe('afterHelp');
+  });
+
+  it('a wrong tap after a hint is no unprompted error, and one before a hint stays one', () => {
+    expect(tap(hint(startPause()), false)).toMatchObject({ phase: 'dim', wrong: 1, unpromptedError: false });
+    expect(tap(hint(dimEnded(wrong())), true)).toMatchObject({ outcome: 'afterHelp', unpromptedError: true });
+    expect(tap(hint(dimEnded(wrong())), false).unpromptedError).toBe(true);
+  });
+
+  it('takes no hint during the dim', () => {
+    const s = wrong();
+    expect(hint(s)).toBe(s);
+  });
+
+  it('a finished pause takes no tap and no hint', () => {
+    const s = tap(startPause(), true);
+    expect(tap(s, true)).toBe(s);
+    expect(hint(s)).toBe(s);
   });
 });

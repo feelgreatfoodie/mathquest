@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_CAPS } from './constants';
 import { capped, chestBase, tapBase } from './gems';
 
 const CAPS = { fullRate: 60, halfRate: 100 };
 
 describe('gem table', () => {
-  it('pays 2 for a first try, 1 after "Try again", 1 after help and 0 for no tap', () => {
-    expect((['firstTry', 'afterTryAgain', 'afterHelp', 'noTap'] as const).map(tapBase)).toEqual([2, 1, 1, 0]);
+  it('pays 1 for a first try, and 0 after "Try again", after help and for no tap', () => {
+    expect((['firstTry', 'afterTryAgain', 'afterHelp', 'noTap'] as const).map(tapBase)).toEqual([1, 0, 0, 0]);
   });
 
-  it('pays a chest of 3 to 8', () => {
-    expect([chestBase(() => 0), chestBase(() => 0.5), chestBase(() => 0.999999)]).toEqual([3, 6, 8]);
+  it('pays a chest of 1 to 3', () => {
+    expect([chestBase(() => 0), chestBase(() => 0.5), chestBase(() => 0.999999)]).toEqual([1, 2, 3]);
+  });
+
+  it('caps a day at 15 in full and 30 at half', () => {
+    expect(DEFAULT_CAPS).toEqual({ fullRate: 15, halfRate: 30 });
   });
 });
 
@@ -33,6 +38,10 @@ describe('caps', () => {
 
   it('uses the grown-up’s caps: 10 and 20 with 10 earned, a first try pays 1', () => {
     expect(capped(2, 'tap', 10, { fullRate: 10, halfRate: 20 })).toBe(1);
+  });
+
+  it('pays an award queued before this update in full below the cap: a chest of 8, a tap of 2', () => {
+    expect([capped(8, 'chest', 0, DEFAULT_CAPS), capped(2, 'tap', 0, DEFAULT_CAPS)]).toEqual([8, 2]);
   });
 
   it('only ever gives a whole number from 0 to 8: gems are added, never taken', () => {

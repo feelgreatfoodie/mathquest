@@ -3,13 +3,20 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /**
  * Reading Quest, Read With Me, in local mode: no Firebase, the made-up player Pip, gems on the device. The voice is a stub
- * that reports a boundary and the end at once. R1B2_SHOTS=<dir> writes the screenshots there.
+ * that reports a boundary and the end at once. R1B2_SHOTS=<dir> writes the screenshots there, and TUNING_SHOTS=<dir> the
+ * pause with "?" and the dimmed pause.
  */
 const READING = `http://localhost:${Number(process.env.E2E_READING_LOCAL_PORT) || 5196}/`;
 const KID = 'local-kid';
 const BOOK = '01-rex-can-hop';
 const SHOTS = process.env.R1B2_SHOTS ?? null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+const TUNING = process.env.TUNING_SHOTS ?? null;
+if (TUNING) mkdirSync(TUNING, { recursive: true });
+const shoot = async (page: Page, name: string) => {
+  const { width, height } = page.viewportSize()!;
+  if (TUNING) await page.screenshot({ path: `${TUNING}/${name}-${width}x${height}.png`, animations: 'disabled' });
+};
 const SIZES = [{ width: 820, height: 1180 }, { width: 1180, height: 820 }];
 
 async function open(page: Page, storage: Record<string, string> = {}) {
@@ -70,18 +77,33 @@ const toPause = (page: Page) => expect(page.getByTestId('pause')).toBeVisible({ 
 const word = async (page: Page) => (await page.getByTestId('word-slot').innerText()).replace(/\s/g, '').toLowerCase();
 const right = async (page: Page) => page.locator(`[data-testid="choice"][data-word="${await word(page)}"]`).click();
 const wrong = async (page: Page, nth = 0) => page.locator(`[data-testid="choice"]:not([data-word="${await word(page)}"])`).nth(nth).click();
+const said = (page: Page) => page.evaluate(() => (window as unknown as { __said: string[] }).__said);
+/** With the clock installed: runs it until `until` holds. */
+async function runUntil(page: Page, until: () => Promise<boolean>, step = 250) {
+  for (let i = 0; i < 60_000 / step && !(await until()); i++) await page.clock.runFor(step);
+}
+/** Installs the clock, opens book 1 and stops at its first pause, under 100 ms after it opened. */
+async function atPause(page: Page, storage: Record<string, string>) {
+  await page.clock.install();
+  await open(page, storage);
+  await startBook(page);
+  await runUntil(page, async () => (await page.getByTestId('pause').count()) > 0, 100);
+  await expect(page.getByTestId('pause')).toHaveAttribute('data-phase', 'ask');
+}
+const hintButton = (page: Page) => page.getByRole('button', { name: 'Hint' });
 const stored = (page: Page, name: string) => page.evaluate((k) => Number(localStorage.getItem(k) ?? 0), `reading:v1:${KID}:${name}`);
-/** Answers every pause until the end screen. */
+/** Answers every pause until the end screen. Resolves with how many it answered. */
 async function readThrough(page: Page) {
-  for (;;) {
+  for (let answered = 0; ; answered++) {
     await expect(page.getByTestId('pause').or(page.getByTestId('end'))).toBeVisible({ timeout: 30_000 });
-    if (await page.getByTestId('end').isVisible()) return;
+    if (await page.getByTestId('end').isVisible()) return answered;
     await right(page);
     await expect(page.getByTestId('pause')).toHaveCount(0, { timeout: 10_000 });
   }
 }
 
-test('rack, book, pause, first try pays 2, the chest, and the rack shows it saved', async ({ page }) => {
+test('rack, book, pause, a first try pays 1, a chest of 1 to 3, and the rack shows it saved', async ({ page }) => {
+  test.setTimeout(90_000);
   await open(page, runAt(0));
   await expect(page.getByTestId('rack')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('slot')).toHaveCount(10);
@@ -90,51 +112,104 @@ test('rack, book, pause, first try pays 2, the chest, and the rack shows it save
   await startBook(page);
   await toPause(page);
   await right(page);
-  await expect.poll(() => stored(page, 'gems')).toBe(2);
-  await readThrough(page);
+  await expect.poll(() => stored(page, 'gems')).toBe(1);
+  await expect(page.getByTestId('pause')).toHaveCount(0, { timeout: 10_000 });
+  const answered = 1 + (await readThrough(page));
   await expect(page.getByTestId('word-strip')).toContainText('I read it!');
+  await expect.poll(async () => (await stored(page, 'gems')) - answered).toBeGreaterThanOrEqual(1);
   const total = await stored(page, 'gems');
+  expect(total - answered, 'the chest').toBeLessThanOrEqual(3);
   await expect(page.getByTestId('end-gems')).toHaveText(`+${total}`, { timeout: 10_000 });
   await page.getByRole('button', { name: 'Rack' }).click();
   await expect(gems(page)).toHaveText(String(total));
   await expect(page.getByTestId('saved')).toHaveText('Saved! ×1');
 });
 
-test('"Try again" and then the right picture pays 1', async ({ page }) => {
-  await open(page, runAt(1));
-  await startBook(page);
-  await toPause(page);
+test('a wrong tap dims the tiles for 2 s, then "Try again!", and the right picture then pays 0', async ({ page }) => {
+  await atPause(page, runAt(1));
   await wrong(page);
+  await expect(page.locator('.choice.dim[aria-disabled="true"]')).toHaveCount(3);
+  await page.clock.runFor(1800);
+  await page.locator(`[data-testid="choice"][data-word="${await word(page)}"]`).click({ force: true });
+  await expect(page.getByTestId('pause')).toHaveAttribute('data-phase', 'dim');
+  await expect(page.getByRole('status')).toHaveText('Tap the picture.');
+  await page.clock.runFor(300);
   await expect(page.getByRole('status')).toHaveText('Try again!');
+  expect((await said(page)).at(-1)).toBe('Try again!');
+  await expect(page.locator('.choice.dim')).toHaveCount(0);
   await right(page);
-  await expect.poll(() => stored(page, 'gems')).toBe(1);
+  await expect(page.getByRole('status')).toContainText('You read');
+  await page.clock.runFor(2000);
+  await expect(page.getByTestId('pause')).toHaveCount(0);
+  expect(await stored(page, 'gems')).toBe(0);
 });
 
-test('with no letter clips, help lights each letter, says the word, and a tap then pays 1', async ({ page }) => {
+for (const step of [0, 1, 2, 3, 4]) {
+  test(`at ladder step ${step} the pause says nothing for 60 s, shows "?" at 31 s, and a hinted answer pays 0`, async ({ page }) => {
+    await atPause(page, runAt(step));
+    const target = await word(page);
+    const before = await said(page);
+    await page.clock.runFor(29_000);
+    await expect(hintButton(page)).toHaveCount(0);
+    await page.clock.runFor(2000);
+    await expect(hintButton(page)).toBeVisible();
+    await page.clock.runFor(29_000);
+    expect(await said(page)).toEqual(before);
+    await expect(page.getByTestId('pause')).toHaveAttribute('data-phase', 'ask');
+    await expect(page.locator('.choice.glow')).toHaveCount(0);
+    // The second press sounds every letter in turn. With no clips the letters light in silence.
+    await hintButton(page).click();
+    await hintButton(page).click();
+    const seen: string[] = [];
+    for (let i = 0; i < 60; i++) {
+      await page.clock.runFor(100);
+      const lit = await page.locator('.word-slot .lit').allInnerTexts();
+      if (lit[0] && seen.at(-1) !== lit[0]) seen.push(lit[0]);
+    }
+    expect(seen.join('')).toBe(target);
+    expect(await said(page)).toEqual(before);
+    await right(page);
+    await expect(page.getByRole('status')).toHaveText(`You read ${target}!`);
+    await expect(hintButton(page)).toHaveCount(0);
+    expect((await said(page)).slice(before.length)).toEqual([`You read ${target}!`]);
+    await page.clock.runFor(2000);
+    expect(await stored(page, 'gems')).toBe(0);
+  });
+}
+
+for (const size of SIZES) {
+  test(`"?" is a big, clear button that moves nothing, with no scroll, at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await atPause(page, runAt(1));
+    await page.evaluate(() => document.fonts.ready);
+    const places = async () => Promise.all(['.so-far', '[role="status"]', '.tiles'].map((sel) => box(page, sel)));
+    const before = await places();
+    await page.clock.runFor(31_000);
+    await expect(hintButton(page)).toBeVisible();
+    expect(await places()).toEqual(before);
+    const q = (await hintButton(page).boundingBox())!;
+    expect(Math.min(q.width, q.height)).toBeGreaterThanOrEqual(44);
+    for (const sel of ['.tiles', '.mute', '[role="status"]', '[data-testid="gems"]', '.so-far']) expect(overlaps(q, await box(page, sel)), `"?" over ${sel}`).toBe(false);
+    expect(await hintButton(page).evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el; })).toBe(true);
+    await fits(page, 'pause-hint', size);
+    await shoot(page, 'pause-hint');
+    await wrong(page);
+    await expect(page.locator('.choice.dim')).toHaveCount(3);
+    await expect(hintButton(page)).toHaveAttribute('aria-disabled', 'true');
+    await fits(page, 'pause-dim', size);
+    await shoot(page, 'pause-dim');
+  });
+}
+
+test('a read page turns by itself after 4.5 s, not at 4 s', async ({ page }) => {
   await page.clock.install();
   await open(page, runAt(1));
   await startBook(page);
-  // Small steps: the pause has been open under 100 ms when the loop stops.
-  for (let i = 0; i < 200 && !(await page.getByTestId('pause').count()); i++) await page.clock.runFor(100);
-  await expect(page.getByTestId('pause')).toHaveAttribute('data-phase', 'ask');
-  // Step 1 waits 2 s.
-  await page.clock.runFor(1500);
-  await expect(page.getByTestId('pause')).toHaveAttribute('data-phase', 'ask');
+  await runUntil(page, async () => page.getByRole('button', { name: 'Next page' }).isEnabled(), 50);
+  await page.clock.runFor(4000);
+  await expect(page.getByTestId('page')).toHaveAttribute('data-page', '1');
   await page.clock.runFor(600);
-  await expect(page.getByTestId('pause')).toHaveAttribute('data-phase', 'help');
-  await expect(page.locator('.choice.glow')).toHaveCount(1);
-  const target = await word(page);
-  const seen: string[] = [];
-  for (let i = 0; i < 12; i++) {
-    await page.clock.runFor(150);
-    const lit = await page.locator('.word-slot .lit').allInnerTexts();
-    if (lit[0] && seen.at(-1) !== lit[0]) seen.push(lit[0]);
-  }
-  expect(seen.join('')).toBe(target);
-  expect(await page.evaluate(() => (window as unknown as { __said: string[] }).__said)).toContain(`This says ${target}.`);
-  await right(page);
-  await page.clock.runFor(2000);
-  await expect.poll(() => stored(page, 'gems')).toBe(1);
+  await expect(page.getByTestId('page')).toHaveAttribute('data-page', '2');
 });
 
 test('the pause shows no page art, opens within 100 ms of the narrator reaching the word', async ({ page }) => {
@@ -150,13 +225,15 @@ test('the pause shows no page art, opens within 100 ms of the narrator reaching 
   expect(ms).toBeLessThan(100);
 });
 
-test('offline, a pause shows "+2 waiting" on the stored total; back online it is paid', async ({ page, context }) => {
+test('offline, a pause shows "+1 waiting" on the stored total; back online it is paid', async ({ page, context }) => {
+  test.setTimeout(90_000);
   await open(page, { ...runAt(1), [`reading:v1:${KID}:gems`]: '10' });
   await startBook(page);
   await toPause(page);
   await context.setOffline(true);
   await right(page);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('reading:v1:pendingAwards'))).toContain('"base":2');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('reading:v1:pendingAwards'))).toContain('"base":1');
+  await expect(page.getByTestId('pause')).toHaveCount(0, { timeout: 10_000 });
   // Back to the rack to see the counter. The other pages of this book have no pause on a first reading of one known word.
   await readThrough(page);
   await page.getByRole('button', { name: 'Rack' }).click();
@@ -204,7 +281,7 @@ for (const size of SIZES) {
     const page = await context.newPage();
     await page.clock.install();
     const run = async (until: () => Promise<boolean>) => {
-      for (let i = 0; i < 80 && !(await until()); i++) await page.clock.runFor(250);
+      for (let i = 0; i < 240 && !(await until()); i++) await page.clock.runFor(250);
     };
     await open(page, { ...runAt(1), [`reading:v1:${KID}:gems`]: '42' });
     await expect(page.getByTestId('rack')).toBeVisible({ timeout: 20_000 });
@@ -215,7 +292,7 @@ for (const size of SIZES) {
     await page.mouse.down();
     await page.clock.runFor(2100);
     await page.mouse.up();
-    await expect(page.getByTestId('caps')).toContainText('Full to 60, half to 100');
+    await expect(page.getByTestId('caps')).toContainText('Full to 15, half to 30');
     await fits(page, 'grownups', size);
     await page.getByRole('button', { name: 'Close' }).click();
 
@@ -228,11 +305,9 @@ for (const size of SIZES) {
     await run(async () => (await page.getByTestId('pause').count()) > 0);
     await fits(page, 'pause', size);
     await wrong(page);
+    await page.clock.runFor(2100);
     await expect(page.getByRole('status')).toHaveText('Try again!');
     await fits(page, 'try-again', size);
-    await wrong(page, 1);
-    await expect(page.getByTestId('pause')).toHaveAttribute('data-phase', 'help');
-    await fits(page, 'help-glow', size);
     await right(page);
     // The clock is held here, so a later pause is answered in one step in the page, never by a locator that waits.
     await run(() =>
@@ -270,26 +345,19 @@ test('the word-to-picture sheet shows every entry', async ({ browser }) => {
   await context.close();
 });
 
-test('the end strip lists only words the child tapped (S3)', async ({ page }) => {
+test('the end strip lists the words the child tapped (S3)', async ({ page }) => {
   await page.clock.install();
   await open(page, runAt(1));
   await startBook(page);
-  const run = async (until: () => Promise<boolean>) => {
-    for (let i = 0; i < 100 && !(await until()); i++) await page.clock.runFor(250);
-  };
-  await run(async () => (await page.getByTestId('pause').count()) > 0);
-  // No tap: the narrator taps it.
-  const skipped = await word(page);
-  await run(async () => (await page.getByTestId('pause').count()) === 0);
   const tapped: string[] = [];
   for (;;) {
-    await run(async () => (await page.locator('[data-testid="pause"][data-phase="ask"], [data-testid="end"]').count()) > 0);
+    await runUntil(page, async () => (await page.locator('[data-testid="pause"][data-phase="ask"], [data-testid="end"]').count()) > 0);
     if (await page.getByTestId('end').count()) break;
     tapped.push(await word(page));
     await right(page);
-    await run(async () => (await page.getByTestId('pause').count()) === 0);
+    await runUntil(page, async () => (await page.getByTestId('pause').count()) === 0);
   }
-  expect(tapped).not.toContain(skipped);
+  expect(tapped.length).toBeGreaterThan(0);
   const chips = await page.locator('.chip').allInnerTexts();
   expect(chips.map((c) => c.toLowerCase())).toEqual(tapped);
 });
@@ -341,12 +409,12 @@ test('the pause shows the gem counter, and the gems fly to it (V3)', async ({ pa
   const counter = await box(page, '[data-testid="gems"]');
   expect(counter.y).toBeLessThan(40);
   await right(page);
-  await expect(page.locator('.fly')).toHaveCount(2);
+  await expect(page.locator('.fly')).toHaveCount(1);
   if (SHOTS) {
     await page.waitForTimeout(450);
     await page.screenshot({ path: `${SHOTS}/pause-right-1024x768.png` });
   }
-  await expect(gems(page)).toHaveText('12');
+  await expect(gems(page)).toHaveText('11');
   await expect(page.getByTestId('pause')).toBeVisible();
 });
 
@@ -363,16 +431,16 @@ test('in portrait the art panel fits the art, with no half-empty panel (V4)', as
 
 test('with reduced motion the target tile keeps its outline and nothing on a tile moves', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await open(page, runAt(1));
-  await startBook(page);
-  await toPause(page);
+  await atPause(page, runAt(1));
   const look = (tile: Locator) => tile.evaluate((el) => ({ animation: getComputedStyle(el).animationName, shadow: getComputedStyle(el).boxShadow }));
   await wrong(page);
+  await page.clock.runFor(100);
   await expect(page.locator('.choice.wiggle')).toHaveCount(1);
   expect.soft((await look(page.locator('.choice.wiggle'))).animation, 'wrong tile').toBe('none');
-  await wrong(page, 1);
+  await page.clock.runFor(2100);
+  await right(page);
   await expect(page.locator('.choice.glow')).toHaveCount(1);
-  const target = await look(page.locator(`[data-testid="choice"][data-word="${await word(page)}"]`));
+  const target = await look(page.locator('.choice.glow'));
   expect(target.animation, 'target tile').toBe('none');
   expect(target.shadow).toContain('rgb(76, 201, 240) 0px 0px 0px 10px');
 });

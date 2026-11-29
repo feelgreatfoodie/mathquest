@@ -104,7 +104,6 @@ export function Reading({ repo, play, kidId, wallet }: Props) {
           book={view.book}
           plan={view.plan}
           hero={wallet.displayName}
-          stepOf={play.stepOf}
           gems={gems}
           waiting={waiting}
           onPause={(wordId, result, ms) => {

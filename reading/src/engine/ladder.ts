@@ -1,17 +1,15 @@
 import { reviewFsrs, type Outcome, type ReadingCard } from './cards';
-import { CLEAN_SESSIONS_PER_STEP, FIRST_TRY_DAYS_KEPT, HELPED_TAP_STEPS, LEARNED_DAYS, TOP_STEP, type LadderStep } from './constants';
+import { CLEAN_SESSIONS_PER_STEP, FIRST_TRY_DAYS_KEPT, LEARNED_DAYS, TOP_STEP, type LadderStep } from './constants';
 import { dayKey } from './dayKey';
 
-// The ladder (PDR 4.6). A clean session for a word: it was paused at least once and each of its pauses ended firstTry (or,
-// at steps 1 to 3, with a right first tap after the narrator's line) at one unchanged step. The count and the move up are written with the first such pause, so an app that is closed mid-book keeps
+// The ladder (PDR 4.6). A clean session for a word: it was paused at least once and each of its pauses ended firstTry at one
+// unchanged step. The count and the move up are written with the first such pause, so an app that is closed mid-book keeps
 // them; a later pause of that session that is not firstTry takes them back.
 
 export interface PauseResult {
   outcome: Outcome;
   /** A distractor tap before any help. */
   unpromptedError: boolean;
-  /** The first tap came after the narrator's line and was on the target. */
-  helpedFirstTap?: boolean;
 }
 
 /** What this session has done to a word: added 1 to its count, moved it up a step, or lost the chance to do either. */
@@ -27,10 +25,7 @@ export function applyPause(card: ReadingCard, result: PauseResult, mark: Session
   const stats = { ...card.stats, pauses: card.stats.pauses + 1, [result.outcome]: card.stats[result.outcome] + 1 };
   const next: ReadingCard = { ...card, stats, fsrs: reviewFsrs(card.fsrs, result.outcome, now) };
 
-  // Ladder R4: at steps 1 to 3 a right first tap after the narrator's line counts as clean too. The card's counters and its
-  // FSRS rating still read it as after help, and step 4 (learned) takes a first try only.
-  const helped = result.outcome === 'afterHelp' && result.helpedFirstTap === true && HELPED_TAP_STEPS.includes(card.ladderStep);
-  if ((result.outcome === 'firstTry' || helped) && !result.unpromptedError) {
+  if (result.outcome === 'firstTry' && !result.unpromptedError) {
     if (card.ladderStep === TOP_STEP) {
       const day = dayKey(now);
       const days = card.firstTryDays.includes(day) ? card.firstTryDays : [...card.firstTryDays, day].slice(-FIRST_TRY_DAYS_KEPT);

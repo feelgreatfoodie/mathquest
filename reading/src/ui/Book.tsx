@@ -2,19 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { wordText, type Book as BookData } from '../content/books';
 import { withHero } from '../content/hero';
 import { say, stop } from '../audio/narrator';
-import type { LadderStep } from '../engine/constants';
 import type { PauseResult } from '../engine/ladder';
 import type { Pause as Planned } from '../engine/pauses';
 import { Art } from './Art';
 import { Pause } from './Pause';
 
-const AUTO_NEXT_MS = 1500;
+const AUTO_NEXT_MS = 4500;
 
 interface Props {
   book: BookData;
   plan: Planned[];
   hero: string;
-  stepOf: (wordId: string) => LadderStep;
   gems: number;
   waiting: number;
   onPause: (wordId: string, result: PauseResult, promptToTapMs: number | null) => unknown;
@@ -22,7 +20,7 @@ interface Props {
 }
 
 /** One reading of a book: a page at a time, the narrator stopping at each planned word. */
-export function Book({ book, plan, hero, stepOf, gems, waiting, onPause, onFinish }: Props) {
+export function Book({ book, plan, hero, gems, waiting, onPause, onFinish }: Props) {
   const [index, setIndex] = useState(0);
   const [lit, setLit] = useState(-1);
   const [paused, setPaused] = useState<number | null>(null);
@@ -82,7 +80,6 @@ export function Book({ book, plan, hero, stepOf, gems, waiting, onPause, onFinis
         key={`${index}-${paused}`}
         before={words.slice(0, paused)}
         token={token}
-        step={stepOf(token.wordId!)}
         gems={gems}
         waiting={waiting}
         onAnswer={(result, ms) => onPause(token.wordId!, result, ms)}

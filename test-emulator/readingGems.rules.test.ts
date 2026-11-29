@@ -131,9 +131,9 @@ describe('the gem transaction', () => {
 
   it('counts a late award on the day it is paid, from today’s count', async () => {
     // The award was made yesterday and is paid now: it carries no day.
-    await seed(STATE, { readingGemsToday: { date: TODAY, earned: 30 }, reads: {}, recentAwardIds: [], updatedAt: Timestamp.fromMillis(1) });
+    await seed(STATE, { readingGemsToday: { date: TODAY, earned: 7 }, reads: {}, recentAwardIds: [], updatedAt: Timestamp.fromMillis(1) });
     await repo().award(KID, tap('late'));
-    expect(await today()).toEqual({ date: TODAY, earned: 32 });
+    expect(await today()).toEqual({ date: TODAY, earned: 9 });
   });
 
   it('starts the count at 0 on a new day', async () => {
@@ -170,7 +170,7 @@ describe('cards and sessions through the repo', () => {
     await r.appendEvents(KID, { ...session, endedAt: NOW + 1, events: [event, event] });
     expect((await admin(`${KID_PATH}/readingSessions/s-1`)).events).toHaveLength(2);
     expect(await r.loadState(KID)).toEqual({ today: { date: '', earned: 0 }, reads: {} });
-    expect(await r.loadSettings(KID)).toEqual({ fullRate: 60, halfRate: 100 });
+    expect(await r.loadSettings(KID)).toEqual({ fullRate: 15, halfRate: 30 });
     expect(normalizeKid((await admin(KID_PATH)) as Kid).game.gems).toBe(42);
   });
 });

@@ -8,17 +8,17 @@ beforeEach(() => localStorage.clear());
 const KID = 'kid-kip';
 
 describe('a reading session', () => {
-  it('pays a first try 2 gems, saves the card and the event, and pays a chest for the finished book', async () => {
+  it('pays a first try 1 gem, saves the card and the event, and pays a chest for the finished book', async () => {
     let now = new Date(2026, 0, 5, 12).getTime();
     const repo = new LocalReadingRepo(localStorage, () => now);
     const play = await createPlay(repo, KID, { now: () => now, random: () => 0 });
     const [first] = play.plan(BOOKS[0]!);
-    expect(await play.pause(BOOKS[0]!.id, first!.wordId, { outcome: 'firstTry', unpromptedError: false }, 800)).toBe(2);
+    expect(await play.pause(BOOKS[0]!.id, first!.wordId, { outcome: 'firstTry', unpromptedError: false }, 800)).toBe(1);
     expect((await repo.loadCards(KID))[first!.wordId]!.stats.firstTry).toBe(1);
-    expect((await repo.loadSessions(KID))[0]!.events[0]).toMatchObject({ outcome: 'firstTry', gems: 2, promptToTapMs: 800, ladderStep: 0 });
-    expect(await play.finish(BOOKS[0]!.id)).toBe(3);
+    expect((await repo.loadSessions(KID))[0]!.events[0]).toMatchObject({ outcome: 'firstTry', gems: 1, promptToTapMs: 800, ladderStep: 0 });
+    expect(await play.finish(BOOKS[0]!.id)).toBe(1);
     expect((await repo.loadState(KID)).reads).toEqual({ [BOOKS[0]!.id]: 1 });
-    expect(repo.gems(KID)).toBe(5);
+    expect(repo.gems(KID)).toBe(2);
   });
 
   it('starts a new session after 30 minutes hidden', async () => {
