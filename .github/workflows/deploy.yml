@@ -78,6 +78,64 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  # The Firestore rules, Functions and sign-in suites, against local emulators with demo projects. No secret and no
+  # production config is used.
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      # The version the deploy laptop runs. A floating version may change the emulators.
+      FIREBASE_TOOLS_VERSION: 15.4.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm ci --prefix functions
+      # package.json calls the bare `firebase` command, so this install is the only copy the scripts run.
+      - run: npm install --global "firebase-tools@$FIREBASE_TOOLS_VERSION"
+      - name: Cache the emulator downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ env.FIREBASE_TOOLS_VERSION }}
+      - name: Read the Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install chromium and its system libraries
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install system libraries only (browser cached)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - run: npm run test:emulator
+      # playwright.emulator.config.ts has only the list reporter. PW_TEST_REPORTER adds the HTML one for the upload below.
+      - run: npm run test:e2e:emulator
+        env:
+          PW_TEST_REPORTER: html
+          PLAYWRIGHT_HTML_OPEN: never
+      - name: Upload the HTML report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-emulator
+          path: playwright-report/
+          retention-days: 7
+
   # A PR that changes src/ must add a line to src/whatsnew.ts, or carry the "no-whatsnew" label.
   whatsnew:
     if: github.event_name == 'pull_request'
