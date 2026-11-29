@@ -7,10 +7,11 @@ import type { ReadingCards, ReadingRepo } from '../data/readingRepo';
 // outcome has an id and leaves the list by that id. One write per word is in flight at a time: a later write queued behind
 // a refused one could be accepted over the other device's counts.
 //
-// Two limits, both accepted:
+// Three limits, all accepted:
 // (a) Offline, only the first outcome of a word is queued in Firestore. The 2nd and later ones of that word live in memory.
 //     An app closed offline loses them from the card; the session events keep them.
 // (b) A device whose counters are 0 or 1 pauses ahead of the server's is not refused, so its whole card overwrites.
+// (c) Two refused merges of one word in a row stop that word's card until the app restarts. The session events keep its outcomes.
 
 const RETRIES = 2;
 
