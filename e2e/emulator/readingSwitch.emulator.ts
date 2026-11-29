@@ -21,6 +21,10 @@ test('a grown-up turns Reading on and sets the caps, and the player’s Reading 
   // The player's Reading first: locked, with no access doc.
   const kidContext = await browser.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
   const reading = await kidContext.newPage();
+  // The narrator ends at once.
+  await reading.addInitScript(() => {
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: (u: { onend?: () => void }) => setTimeout(() => u.onend?.(), 0), cancel() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {} } });
+  });
   // Reading signs in by username (signin2 on). Math Quest's grown-up door below is the legacy title (signin2 off). Each
   // part sets its own mode, so no earlier spec decides it.
   const openReading = async () => {
@@ -66,5 +70,25 @@ test('a grown-up turns Reading on and sets the caps, and the player’s Reading 
 
   await openReading();
   await expect(reading.getByTestId('rack')).toBeVisible({ timeout: 20_000 });
+
+  // With 10 earned today the caps of 10 and 20 halve a first try: 1 gem, not 2.
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const seeded = await fetch(`${FS}/${maya}/reading/state`, {
+    method: 'PATCH',
+    headers: OWNER,
+    body: JSON.stringify({ fields: { readingGemsToday: { mapValue: { fields: { date: { stringValue: today }, earned: { integerValue: '10' } } } }, reads: { mapValue: { fields: {} } }, recentAwardIds: { arrayValue: {} }, updatedAt: { timestampValue: now.toISOString() } } }),
+  });
+  expect(seeded.ok).toBe(true);
+  const gems = async () => Number(((await read(maya)).fields as any).game.mapValue.fields.gems.integerValue);
+  const before = await gems();
+  await reading.getByTestId('book-01-rex-can-hop').click();
+  await reading.getByRole('button', { name: 'Read!' }).click();
+  await expect(reading.getByTestId('pause')).toBeVisible({ timeout: 30_000 });
+  const word = (await reading.getByTestId('word-slot').innerText()).replace(/\s/g, '').toLowerCase();
+  await reading.locator(`[data-testid="choice"][data-word="${word}"]`).click();
+  const earned = async () => ((await read(`${maya}/reading/state`)).fields as any).readingGemsToday.mapValue.fields.earned.integerValue;
+  await expect.poll(earned, { timeout: 15_000 }).toBe('11');
+  expect(await gems()).toBe(before + 1);
   await kidContext.close();
 });
