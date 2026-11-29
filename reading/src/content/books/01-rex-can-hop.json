@@ -65,13 +65,7 @@
      "text": "can"
     },
     {
-     "text": "hop.",
-     "wordId": "w-hop",
-     "pausable": true,
-     "distractors": [
-      "w-run",
-      "w-nap"
-     ]
+     "text": "hop."
     }
    ]
   },
@@ -119,7 +113,7 @@
      "pausable": true,
      "distractors": [
       "w-hug",
-      "w-bun"
+      "w-hat"
      ]
     }
    ]

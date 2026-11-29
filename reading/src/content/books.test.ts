@@ -86,3 +86,22 @@ describe('page art', () => {
     for (const f of readdirSync(ART)) expect(readFileSync(`${ART}/${f}`, 'utf8'), f).not.toMatch(/Fredoka|@import|<image/);
   });
 });
+
+describe('pausable words (VECTOR ruling, 2026-11-29)', () => {
+  const tokens = (b: (typeof BOOKS)[number]) => b.pages.flatMap((p) => p.tokens);
+
+  it('never pause on hop, kick or hug: an action has no clear still picture', () => {
+    const paused = BOOKS.flatMap(tokens).filter((t) => t.pausable).map((t) => t.wordId);
+    expect(paused.filter((w) => ['w-hop', 'w-kick', 'w-hug'].includes(w!))).toEqual([]);
+  });
+
+  it('keep at least 2 pausable words in every book', () => {
+    for (const b of BOOKS) expect(new Set(tokens(b).filter((t) => t.pausable).map((t) => t.wordId)).size, b.id).toBeGreaterThanOrEqual(2);
+  });
+
+  it('offer no bun or bag picture', () => {
+    const offered = BOOKS.flatMap(tokens).flatMap((t) => t.distractors ?? []);
+    expect(offered.filter((w) => w === 'w-bun' || w === 'w-bag')).toEqual([]);
+    expect(Object.keys(pics).filter((w) => w === 'w-bun' || w === 'w-bag')).toEqual([]);
+  });
+});

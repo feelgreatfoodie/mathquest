@@ -60,13 +60,7 @@
      "text": "can"
     },
     {
-     "text": "kick.",
-     "wordId": "w-kick",
-     "pausable": true,
-     "distractors": [
-      "w-hug",
-      "w-nap"
-     ]
+     "text": "kick."
     }
    ]
   },
@@ -74,25 +68,13 @@
    "art": "02-max-can-kick-p4.svg",
    "tokens": [
     {
-     "text": "Kick,",
-     "wordId": "w-kick",
-     "pausable": true,
-     "distractors": [
-      "w-run",
-      "w-hop"
-     ]
+     "text": "Kick,"
     },
     {
      "text": "Max,"
     },
     {
-     "text": "kick!",
-     "wordId": "w-kick",
-     "pausable": true,
-     "distractors": [
-      "w-run",
-      "w-hop"
-     ]
+     "text": "kick!"
     }
    ]
   },
@@ -117,7 +99,7 @@
      "pausable": true,
      "distractors": [
       "w-box",
-      "w-bag"
+      "w-hat"
      ]
     }
    ]
@@ -135,13 +117,7 @@
      "text": "a"
     },
     {
-     "text": "hug.",
-     "wordId": "w-hug",
-     "pausable": true,
-     "distractors": [
-      "w-nap",
-      "w-hat"
-     ]
+     "text": "hug."
     }
    ]
   }
