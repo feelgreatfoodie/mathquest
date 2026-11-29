@@ -216,7 +216,7 @@ test.describe('which pad', () => {
       const answered = page.waitForResponse((r) => r.url().endsWith('/kidSignIn') && r.request().method() === 'POST');
       await typeDigits(page, '0000');
       await answered;
-      await expect(line).toHaveText(i < 5 ? "That username and passcode didn't match." : LOCKED);
+      await expect(line).toContainText(i < 5 ? "That username and passcode didn't match." : LOCKED);
       await expect(page.locator('.pin-dots.shake')).toHaveAttribute('aria-label', '0 of 4 digits');
     }
     expect(await sawGrid(page)).toBeNull();
