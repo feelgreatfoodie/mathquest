@@ -72,10 +72,10 @@ describe('books', () => {
   it('stop on the approved words of books 3 to 8 and 10, with their wrong answers, and on nothing else', () => {
     const stops = BOOKS.filter((b) => LATER.includes(b.id)).flatMap((b) => stopTokens(b).map((s) => `${Number(b.id.slice(0, 2))}.${s.page + 1} ${wordText(s.token).toLowerCase()} ${s.token.distractors!.map((w) => w.slice(2)).join(' ')}`));
     expect(stops).toEqual([
-      '3.1 bot fox pup', '3.2 jet hat box', '3.4 bug pup fox',
-      '4.1 bin bat net', '4.5 bus box jet',
+      '3.1 bot fox pup', '3.2 jet bin hat', '3.4 bug pup fox',
+      '4.1 bin jet net', '4.5 bus box jet',
       '5.5 hat box bug',
-      '6.2 pot box hat', '6.3 net bat hat', '6.4 run hop kick', '6.5 net box pot',
+      '6.2 pot bin box', '6.3 net bat hat', '6.4 run hop kick', '6.5 net box pot',
       '7.1 cat pup fox', '7.3 pig cat fox',
       '8.2 box pot bus', '8.4 sun pot pig',
       '10.1 cat pup pig', '10.2 box pot bus', '10.4 tub bed pot', '10.5 bed bus pot', '10.6 nap hug hat',
@@ -248,8 +248,7 @@ describe('pausable words (VECTOR ruling, 2026-11-29)', () => {
   });
 
   it('never show a drawn answer as the only drawing: at least 1 wrong answer is drawn too', () => {
-    // For the action drawings. jet, bin and pot (R1c) are things, and their approved wrong answers are emoji.
-    const lone = BOOKS.flatMap((b) => tokens(b).filter((t) => t.pausable && ACTIONS.includes(t.wordId!) && !t.distractors!.some((w) => pics[w]!.kind === 'svg')).map((t) => `${b.id} ${t.text}`));
+    const lone = BOOKS.flatMap((b) => tokens(b).filter((t) => t.pausable && pics[t.wordId!]!.kind === 'svg' && !t.distractors!.some((w) => pics[w]!.kind === 'svg')).map((t) => `${b.id} ${t.text}`));
     expect(lone).toEqual([]);
   });
 

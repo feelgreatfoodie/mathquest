@@ -44,8 +44,8 @@
      "wordId": "w-pot",
      "pausable": true,
      "distractors": [
-      "w-box",
-      "w-hat"
+      "w-bin",
+      "w-box"
      ]
     }
    ]
