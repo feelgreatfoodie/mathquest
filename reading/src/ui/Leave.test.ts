@@ -507,6 +507,27 @@ describe('a place is used once (I1)', () => {
   });
 });
 
+// The app is closed after a leave: only the device's storage reaches the next open.
+describe('a leave, then the app opened again', () => {
+  it('asks no answered page, with a new mount and a new Play', async () => {
+    const first = await open();
+    await first.startBook();
+    await first.toPause();
+    await first.right();
+    expect(first.phase()).toBe('done');
+    await first.leave();
+    await close();
+
+    const next = await open(fakes());
+    await next.startBook();
+    expect([next.play.plan.mock.calls.length, next.page(), next.shown('pause')]).toEqual([0, 3, false]);
+    await next.readOut();
+    // "run" on page 3 was answered before the app was closed. Only "hop" is asked.
+    expect(next.play.pause.mock.calls.map((c) => c[1])).toEqual(['w-hop']);
+    expect(first.play.pause.mock.calls.map((c) => c[1])).toEqual(['w-run']);
+  });
+});
+
 describe('finishing', () => {
   it('after a resume pays exactly 1 chest, and the end counts the gems from before the leave', async () => {
     const r = await open();
