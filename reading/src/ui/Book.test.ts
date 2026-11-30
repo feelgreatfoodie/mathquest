@@ -101,16 +101,24 @@ describe('the covered drawing', () => {
 
   /** Book 1 from its page 3 ("Rex can run.", "hop.", "log."), with file names no other test has loaded. Page 1 has the stop. */
   async function open(plan = [{ page: 0, token: 2, wordId: 'w-run' }]) {
-    const { act, createElement } = await import('react');
+    const { act, createElement, Profiler } = await import('react');
     const { createRoot } = await import('react-dom/client');
     const { Book } = await import('./Book');
     n++;
+    /** For each commit that holds a page: whether it has the cover, and whether it has a drawing. */
+    const commits: [boolean, boolean][] = [];
+    const committed = () => {
+      if (!host.querySelector('[data-testid="page"]')) return;
+      commits.push([Boolean(host.querySelector('[data-testid="art-cover"]')), Boolean(host.querySelector('[data-testid="page-art"] [data-art]'))]);
+    };
     const pages = BOOKS[0]!.pages.slice(2).map((p, i) => ({ ...p, art: `t${n}-${i + 1}.svg` }));
     const book: BookData = { ...BOOKS[0]!, pages };
     const host = document.body.appendChild(document.createElement('div'));
     const root = createRoot(host);
     const draw = (key: number) =>
-      act(async () => root.render(createElement(Book, { key, book, plan, hero: 'Pip', gems: 0, waiting: 0, onPause: () => undefined, onFinish: () => undefined })));
+      act(async () =>
+        root.render(createElement(Profiler, { id: 'book', onRender: committed }, createElement(Book, { key, book, plan, hero: 'Pip', gems: 0, waiting: 0, onPause: () => undefined, onFinish: () => undefined }))),
+      );
     const run = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
     const click = (selector: string) => act(async () => host.querySelector<HTMLButtonElement>(selector)!.click());
     close = async () => {
@@ -123,6 +131,7 @@ describe('the covered drawing', () => {
     const files = pages.map((p) => p.art);
     return {
       host,
+      commits,
       files,
       draw,
       run,
@@ -258,6 +267,34 @@ describe('the covered drawing', () => {
     expect(p.phase()).toBeNull();
     expect(probe.frames[0]).toBe(true);
     expect(p.drawing()).toBe(p.files[0]);
+  });
+
+  it('preloadArt resolves \'\' when the fetch rejects, with no unhandled rejection', async () => {
+    const unhandled: unknown[] = [];
+    const note = (reason: unknown) => void unhandled.push(reason);
+    process.on('unhandledRejection', note);
+    net = 'down';
+    const { preloadArt } = await import('./Art');
+    await expect(preloadArt('down.svg')).resolves.toBe('');
+    // A covered page calls it and drops the promise.
+    await open();
+    vi.useRealTimers();
+    await new Promise((r) => setTimeout(r, 20));
+    process.off('unhandledRejection', note);
+    expect(unhandled).toEqual([]);
+  });
+
+  it('has no cover and has the drawing in the first committed page after the pause closes', async () => {
+    const p = await open();
+    await p.said();
+    await p.right();
+    await p.run(1199);
+    expect(p.phase()).toBe('done');
+    p.commits.length = 0;
+    // The pause closes now. No timer runs past this.
+    await p.run(1);
+    expect(p.phase()).toBeNull();
+    expect(p.commits[0]).toEqual([false, true]);
   });
 
   it('preloadArt fills the map without the page, and keeps nothing that is not an SVG', async () => {
