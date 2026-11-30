@@ -55,6 +55,14 @@ describe('books', () => {
     }
   });
 
+  it('have no villain line that says a stop word of its book', () => {
+    const said = BOOKS.flatMap((b) => {
+      const stops = new Set(b.pages.flatMap((p) => p.tokens.filter((t) => t.pausable).map((t) => wordText(t).toLowerCase())));
+      return b.cover.villainLine.split(/\s+/).map((w) => bare(w).toLowerCase()).filter((w) => stops.has(w)).map((w) => `${b.id}: ${w}`);
+    });
+    expect(said).toEqual([]);
+  });
+
   it('never plan 2 pauses on one page', () => {
     const cards = Object.fromEntries(Object.keys(pics).map((w) => [w, { ...newCard(w, 0), stats: { pauses: 1, firstTry: 1, afterTryAgain: 0, afterHelp: 0, noTap: 0 } }]));
     for (const b of BOOKS) {
