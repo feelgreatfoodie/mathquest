@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dimEnded, hint, startPause, tap } from './pauseFlow';
+import { dimEnded, hint, reopened, startPause, tap } from './pauseFlow';
 
 const wrong = () => tap(startPause(), false);
 
@@ -52,5 +52,16 @@ describe('the pause', () => {
     const s = tap(startPause(), true);
     expect(tap(s, true)).toBe(s);
     expect(hint(s)).toBe(s);
+  });
+});
+
+// A pause left open and opened again. A wrong tap or a hint before the leave still counts, so the word is never a first try.
+describe('a reopened pause', () => {
+  const pairs = [0, 1, 2].flatMap((wrongs) => [0, 1, 2].map((hints) => [wrongs, hints] as const));
+  it.each(pairs)('with %i wrong and %i hints', (wrongs, hints) => {
+    const saved = { wrong: wrongs, hints, unpromptedError: wrongs > 0 };
+    const s = reopened(saved);
+    expect(s).toEqual({ phase: wrongs ? 'again' : 'ask', ...saved });
+    expect(tap(s, true).outcome).toBe(hints ? 'afterHelp' : wrongs ? 'afterTryAgain' : 'firstTry');
   });
 });
