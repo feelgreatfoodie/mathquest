@@ -1,0 +1,134 @@
+{
+ "id": "03-zip-the-bot",
+ "title": "Zip the Bot",
+ "stage": 0,
+ "cover": {
+  "art": "03-zip-the-bot-p6.svg",
+  "villainLine": "Dr. Snooze says: no zap today, Zip!"
+ },
+ "pages": [
+  {
+   "art": "03-zip-the-bot-p1.svg",
+   "tokens": [
+    {
+     "text": "Zip"
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "bot.",
+     "wordId": "w-bot",
+     "pausable": true,
+     "distractors": [
+      "w-fox",
+      "w-pup"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "03-zip-the-bot-p2.svg",
+   "tokens": [
+    {
+     "text": "Zip"
+    },
+    {
+     "text": "has"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "jet.",
+     "wordId": "w-jet",
+     "pausable": true,
+     "distractors": [
+      "w-hat",
+      "w-box"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "03-zip-the-bot-p3.svg",
+   "tokens": [
+    {
+     "text": "Up,"
+    },
+    {
+     "text": "up,"
+    },
+    {
+     "text": "up!"
+    }
+   ]
+  },
+  {
+   "art": "03-zip-the-bot-p4.svg",
+   "tokens": [
+    {
+     "text": "Zip"
+    },
+    {
+     "text": "met"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "bug.",
+     "wordId": "w-bug",
+     "pausable": true,
+     "distractors": [
+      "w-pup",
+      "w-fox"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "03-zip-the-bot-p5.svg",
+   "tokens": [
+    {
+     "text": "The"
+    },
+    {
+     "text": "bug"
+    },
+    {
+     "text": "can"
+    },
+    {
+     "text": "zap!"
+    }
+   ]
+  },
+  {
+   "art": "03-zip-the-bot-p6.svg",
+   "tokens": [
+    {
+     "text": "Zip"
+    },
+    {
+     "text": "and"
+    },
+    {
+     "text": "the"
+    },
+    {
+     "text": "bug"
+    },
+    {
+     "text": "had"
+    },
+    {
+     "text": "fun."
+    }
+   ]
+  }
+ ]
+}

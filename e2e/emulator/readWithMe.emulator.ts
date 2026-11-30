@@ -52,3 +52,39 @@ test('a pause pays into the shared wallet, Math Quest shows it, and access off l
   await pictures(math);
   await expect(math.locator('body')).toContainText(String(before + 1), { timeout: 20_000 });
 });
+
+test('a {HERO} book shows the player’s name, pays its pauses and counts the read', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: (u: { onend?: () => void }) => setTimeout(() => u.onend?.(), 0), cancel() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {} } });
+  });
+  const fam = await seedFamily();
+  await setSignin2(true);
+  const kid = `families/${fam}/kids/${MAYA.id}`;
+  const gems = async () => Number((await read(kid)).fields.game.mapValue.fields.gems.integerValue);
+  const before = await gems();
+  const name = (await read(kid)).fields.name.stringValue as string;
+  await access(fam, true);
+
+  await page.goto(READING);
+  await page.getByLabel('Your username').fill(MAYA.username);
+  await page.getByRole('button', { name: 'Next' }).click();
+  await pictures(page);
+  await page.getByTestId('book-04-the-big-red-bus').click({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Read!' }).click();
+  await expect(page.locator('.story')).toContainText(`${name} has a`);
+  let answered = 0;
+  for (;;) {
+    await expect(page.getByTestId('pause').or(page.getByTestId('end'))).toBeVisible({ timeout: 30_000 });
+    if (await page.getByTestId('end').isVisible()) break;
+    const word = (await page.getByTestId('word-slot').innerText()).replace(/\s/g, '').toLowerCase();
+    await page.locator(`[data-testid="choice"][data-word="${word}"]`).click();
+    answered++;
+    await expect(page.getByTestId('pause')).toHaveCount(0, { timeout: 10_000 });
+  }
+  expect(answered).toBeGreaterThan(0);
+  // 1 gem a first try, then a chest of 1 to 3.
+  await expect.poll(async () => (await gems()) - before - answered, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
+  expect((await gems()) - before - answered).toBeLessThanOrEqual(3);
+  await expect.poll(async () => (await read(`${kid}/reading/state`)).fields?.reads.mapValue.fields['04-the-big-red-bus']?.integerValue).toBe('1');
+});

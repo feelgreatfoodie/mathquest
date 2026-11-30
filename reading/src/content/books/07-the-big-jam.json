@@ -1,0 +1,146 @@
+{
+ "id": "07-the-big-jam",
+ "title": "The Big Jam",
+ "stage": 0,
+ "cover": {
+  "art": "07-the-big-jam-p6.svg",
+  "villainLine": "Dr. Snooze says: no jam! I like it quiet."
+ },
+ "pages": [
+  {
+   "art": "07-the-big-jam-p1.svg",
+   "tokens": [
+    {
+     "text": "Gus"
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "cat.",
+     "wordId": "w-cat",
+     "pausable": true,
+     "distractors": [
+      "w-pup",
+      "w-fox"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "07-the-big-jam-p2.svg",
+   "tokens": [
+    {
+     "text": "Gus"
+    },
+    {
+     "text": "can"
+    },
+    {
+     "text": "jam"
+    },
+    {
+     "text": "on"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "guitar."
+    }
+   ]
+  },
+  {
+   "art": "07-the-big-jam-p3.svg",
+   "tokens": [
+    {
+     "text": "Dot"
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "pig.",
+     "wordId": "w-pig",
+     "pausable": true,
+     "distractors": [
+      "w-cat",
+      "w-fox"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "07-the-big-jam-p4.svg",
+   "tokens": [
+    {
+     "text": "Dot"
+    },
+    {
+     "text": "can"
+    },
+    {
+     "text": "jam"
+    },
+    {
+     "text": "on"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "piano."
+    }
+   ]
+  },
+  {
+   "art": "07-the-big-jam-p5.svg",
+   "tokens": [
+    {
+     "text": "Bud"
+    },
+    {
+     "text": "can"
+    },
+    {
+     "text": "hit"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "tin"
+    },
+    {
+     "text": "can."
+    }
+   ]
+  },
+  {
+   "art": "07-the-big-jam-p6.svg",
+   "tokens": [
+    {
+     "text": "It"
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "big"
+    },
+    {
+     "text": "jam!"
+    }
+   ]
+  }
+ ]
+}

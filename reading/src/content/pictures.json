@@ -66,5 +66,37 @@
  "w-nut": {
   "kind": "emoji",
   "value": "🥜"
+ },
+ "w-bot": {
+  "kind": "emoji",
+  "value": "🤖"
+ },
+ "w-bug": {
+  "kind": "emoji",
+  "value": "🪲"
+ },
+ "w-sun": {
+  "kind": "emoji",
+  "value": "☀️"
+ },
+ "w-tub": {
+  "kind": "emoji",
+  "value": "🛁"
+ },
+ "w-bed": {
+  "kind": "emoji",
+  "value": "🛏️"
+ },
+ "w-jet": {
+  "kind": "svg",
+  "file": "pictures/jet.svg"
+ },
+ "w-bin": {
+  "kind": "svg",
+  "file": "pictures/bin.svg"
+ },
+ "w-pot": {
+  "kind": "svg",
+  "file": "pictures/pot.svg"
  }
 }

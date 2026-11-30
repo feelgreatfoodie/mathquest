@@ -1,0 +1,122 @@
+{
+ "id": "05-pip-the-pawn",
+ "title": "Pip the Pawn",
+ "stage": 0,
+ "cover": {
+  "art": "05-pip-the-pawn-p6.svg",
+  "villainLine": "Dr. Snooze says: sit down, Pip. No win today!"
+ },
+ "pages": [
+  {
+   "art": "05-pip-the-pawn-p1.svg",
+   "tokens": [
+    {
+     "text": "Pip"
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "pawn."
+    }
+   ]
+  },
+  {
+   "art": "05-pip-the-pawn-p2.svg",
+   "tokens": [
+    {
+     "text": "Pip"
+    },
+    {
+     "text": "can"
+    },
+    {
+     "text": "go"
+    },
+    {
+     "text": "up."
+    }
+   ]
+  },
+  {
+   "art": "05-pip-the-pawn-p3.svg",
+   "tokens": [
+    {
+     "text": "Pip"
+    },
+    {
+     "text": "ran"
+    },
+    {
+     "text": "and"
+    },
+    {
+     "text": "ran."
+    }
+   ]
+  },
+  {
+   "art": "05-pip-the-pawn-p4.svg",
+   "tokens": [
+    {
+     "text": "Pip"
+    },
+    {
+     "text": "got"
+    },
+    {
+     "text": "to"
+    },
+    {
+     "text": "the"
+    },
+    {
+     "text": "top!"
+    }
+   ]
+  },
+  {
+   "art": "05-pip-the-pawn-p5.svg",
+   "tokens": [
+    {
+     "text": "Pip"
+    },
+    {
+     "text": "got"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "big"
+    },
+    {
+     "text": "hat.",
+     "wordId": "w-hat",
+     "pausable": true,
+     "distractors": [
+      "w-box",
+      "w-bug"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "05-pip-the-pawn-p6.svg",
+   "tokens": [
+    {
+     "text": "Pip"
+    },
+    {
+     "text": "can"
+    },
+    {
+     "text": "win!"
+    }
+   ]
+  }
+ ]
+}

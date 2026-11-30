@@ -1,0 +1,131 @@
+{
+ "id": "04-the-big-red-bus",
+ "title": "The Big Red Bus",
+ "stage": 0,
+ "cover": {
+  "art": "04-the-big-red-bus-p6.svg",
+  "villainLine": "Dr. Snooze says: stop right there. Zzz!"
+ },
+ "pages": [
+  {
+   "art": "04-the-big-red-bus-p1.svg",
+   "tokens": [
+    {
+     "text": "{HERO}"
+    },
+    {
+     "text": "has"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "bin.",
+     "wordId": "w-bin",
+     "pausable": true,
+     "distractors": [
+      "w-bat",
+      "w-net"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "04-the-big-red-bus-p2.svg",
+   "tokens": [
+    {
+     "text": "The"
+    },
+    {
+     "text": "bin"
+    },
+    {
+     "text": "has"
+    },
+    {
+     "text": "red"
+    },
+    {
+     "text": "bits."
+    }
+   ]
+  },
+  {
+   "art": "04-the-big-red-bus-p3.svg",
+   "tokens": [
+    {
+     "text": "{HERO}"
+    },
+    {
+     "text": "can"
+    },
+    {
+     "text": "fit"
+    },
+    {
+     "text": "the"
+    },
+    {
+     "text": "bits."
+    }
+   ]
+  },
+  {
+   "art": "04-the-big-red-bus-p4.svg",
+   "tokens": [
+    {
+     "text": "Tap,"
+    },
+    {
+     "text": "tap,"
+    },
+    {
+     "text": "tap!"
+    }
+   ]
+  },
+  {
+   "art": "04-the-big-red-bus-p5.svg",
+   "tokens": [
+    {
+     "text": "It"
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "big"
+    },
+    {
+     "text": "red"
+    },
+    {
+     "text": "bus!",
+     "wordId": "w-bus",
+     "pausable": true,
+     "distractors": [
+      "w-box",
+      "w-jet"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "04-the-big-red-bus-p6.svg",
+   "tokens": [
+    {
+     "text": "{HERO}"
+    },
+    {
+     "text": "did"
+    },
+    {
+     "text": "it!"
+    }
+   ]
+  }
+ ]
+}

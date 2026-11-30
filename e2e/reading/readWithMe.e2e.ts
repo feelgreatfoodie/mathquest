@@ -107,7 +107,7 @@ test('rack, book, pause, a first try pays 1, a chest of 1 to 3, and the rack sho
   await open(page, runAt(0));
   await expect(page.getByTestId('rack')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('slot')).toHaveCount(10);
-  await expect(page.locator('.has-book')).toHaveCount(3);
+  await expect(page.locator('.has-book')).toHaveCount(10);
   await expect(gems(page)).toHaveText('0');
   await startBook(page);
   await toPause(page);
@@ -338,7 +338,7 @@ test('the word-to-picture sheet shows every entry', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1180, height: 820 } });
   const page = await context.newPage();
   const cells = Object.entries(list).map(([w, p]) => `<div><span>${p.file ? drawn(p.file) : p.value}</span><b>${w.slice(2)}</b></div>`).join('');
-  await page.setContent(`<meta charset="utf-8"><style>body{margin:20px;display:grid;grid-template-columns:repeat(5,1fr);gap:14px;font-family:system-ui}div{border:3px solid #111;display:flex;flex-direction:column;align-items:center;padding:8px}span{font-size:84px}b{font-size:30px}</style>${cells}`);
+  await page.setContent(`<meta charset="utf-8"><style>body{margin:20px;display:grid;grid-template-columns:repeat(7,1fr);gap:14px;font-family:system-ui}div{border:3px solid #111;display:flex;flex-direction:column;align-items:center;padding:8px}span{font-size:84px}b{font-size:30px}</style>${cells}`);
   await expect(page.locator('div')).toHaveCount(Object.keys(list).length);
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pictures.png` });
@@ -522,3 +522,55 @@ for (const size of SIZES) {
     expect(await box(page, '[data-testid="page-art"]')).toEqual(panel);
   });
 }
+
+for (const id of ['04-the-big-red-bus', '10-is-tom-in-the-box']) {
+  test(`reads ${id} to the end`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await open(page);
+    await page.getByTestId(`book-${id}`).click();
+    await page.getByRole('button', { name: 'Read!' }).click();
+    expect(await readThrough(page)).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Rack' }).click();
+    await expect(page.getByTestId(`book-${id}`).getByTestId('saved')).toHaveText('Saved! ×1');
+  });
+}
+
+for (const size of SIZES) {
+  test(`10 saved covers, and the longest sentences with a 12 letter name, fit ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const ids = ['01-rex-can-hop', '02-max-can-kick', '03-zip-the-bot', '04-the-big-red-bus', '05-pip-the-pawn', '06-ted-the-ghost', '07-the-big-jam', '08-up-the-hill', '09-hop-kip-hop', '10-is-tom-in-the-box'];
+    const reads = Object.fromEntries(ids.map((id) => [id, 1]));
+    await open(page, { [`reading:v1:${KID}:state`]: JSON.stringify({ readingGemsToday: { date: '', count: 0 }, reads, recentAwardIds: [] }) });
+    await expect(page.locator('.has-book svg')).toHaveCount(10, { timeout: 20_000 });
+    await expect(page.getByTestId('saved')).toHaveCount(10);
+    await expect(page.locator('.zzz')).toHaveCount(0);
+    await fits(page, 'rack-10', size);
+    // The local player's name is fixed, so the long sentences are written into a page and its pause.
+    const long = ['Dot can jam on a piano.', 'Zebulonathan and Max had fun.', 'Zebulonathan can fit the bits.'];
+    await page.getByTestId('book-10-is-tom-in-the-box').click();
+    await page.getByRole('button', { name: 'Read!' }).click();
+    await expect(page.getByTestId('page')).toBeVisible();
+    for (const [i, sentence] of long.entries()) {
+      await page.locator('.story').evaluate((el, text) => el.replaceChildren(...text.split(' ').map((w) => Object.assign(document.createElement('span'), { textContent: `${w} ` }))), sentence);
+      await fits(page, `long-${i}`, size);
+    }
+  });
+}
+
+// Offline after the first load needs the service worker of a built app: serve `VITE_DATA_MODE=local npm run build:reading`
+// with `vite preview` and give its address in READING_OFFLINE_URL.
+test('opens all 10 books offline after one load', async ({ page, context }) => {
+  const url = process.env.READING_OFFLINE_URL;
+  test.skip(!url, 'READING_OFFLINE_URL is not set');
+  await page.goto(url!);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('.has-book svg')).toHaveCount(10, { timeout: 20_000 });
+  const ids = await page.locator('.book').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!));
+  for (const id of ids) {
+    await page.getByTestId(id).click();
+    await expect(page.locator('.big-cover svg')).toBeVisible();
+    await page.getByRole('button', { name: 'Rack' }).click();
+  }
+});

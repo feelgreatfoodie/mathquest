@@ -8,7 +8,7 @@ import { Max } from './Max';
 import { Wallet } from './Wallet';
 
 const SLOTS = 10;
-/** Books 1, 2 and 9 sit in their issue's slot. The others sleep until R1c. */
+/** Each book sits in its issue's slot. */
 const slotOf = (b: Book) => Number(b.id.slice(0, 2)) - 1;
 
 interface Props {
