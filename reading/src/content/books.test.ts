@@ -11,8 +11,19 @@ const ART = process.env.ART_DIR ?? new URL('../../public/art', import.meta.url).
 const CAST = ['Max', 'Dr', 'Snooze', 'Rex', 'Zip', 'Kip', 'Pip', 'Ted', 'Tom', 'Gus', 'Dot', 'Bud', '{HERO}'];
 /** Capitalized only because they start a sentence. */
 const OPENERS = ['I', 'A', 'It', 'Kick', 'Hop', 'Yuk', 'Up', 'The', 'Tap', 'Run', 'Is', 'No', 'Yes'];
-/** Words of the 7 later titles and villain lines that are capitalized and are no name. */
-const CAPPED = ['Can', 'Zzz', 'Bot', 'Big', 'Red', 'Bus', 'Pawn', 'Ghost', 'Jam', 'Hill', 'Box', 'That', 'Nap'];
+/** The other capitalized words that are no name, allowed only in the book that says them. */
+const CAPPED: Record<string, string[]> = {
+  '01-rex-can-hop': ['Can'],
+  '02-max-can-kick': ['Can', 'Zzz'],
+  '03-zip-the-bot': ['Bot'],
+  '04-the-big-red-bus': ['Big', 'Red', 'Bus', 'Zzz'],
+  '05-pip-the-pawn': ['Pawn'],
+  '06-ted-the-ghost': ['Ghost'],
+  '07-the-big-jam': ['Big', 'Jam'],
+  '08-up-the-hill': ['Hill', 'Nap'],
+  '09-hop-kip-hop': [],
+  '10-is-tom-in-the-box': ['Box', 'Zzz'],
+};
 
 const IDS = ['01-rex-can-hop', '02-max-can-kick', '03-zip-the-bot', '04-the-big-red-bus', '05-pip-the-pawn', '06-ted-the-ghost', '07-the-big-jam', '08-up-the-hill', '09-hop-kip-hop', '10-is-tom-in-the-box'];
 const LATER = IDS.filter((id) => !['01', '02', '09'].includes(id.slice(0, 2)));
@@ -57,7 +68,7 @@ describe('books', () => {
     for (const b of BOOKS) {
       const words = [b.title, b.cover.villainLine, ...b.pages.flatMap((p) => p.tokens.map((t) => t.text))].join(' ').split(/[\s]+/);
       const names = words.map(bare).filter((w) => /^(\p{Lu}|\{)/u.test(w) && !OPENERS.includes(w));
-      expect(names.filter((n) => !CAST.includes(n) && !CAPPED.includes(n)), b.id).toEqual([]);
+      expect(names.filter((n) => !CAST.includes(n) && !CAPPED[b.id]!.includes(n)), b.id).toEqual([]);
     }
   });
 
