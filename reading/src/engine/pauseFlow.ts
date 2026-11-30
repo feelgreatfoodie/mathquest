@@ -24,3 +24,11 @@ export const dimEnded = (s: PauseState): PauseState => (s.phase === 'dim' ? { ..
 
 /** No hint during the dim: "Try again!" at its end would cut it off. */
 export const hint = (s: PauseState): PauseState => (s.phase === 'dim' || s.phase === 'done' ? s : { ...s, hints: s.hints + 1 });
+
+/** A pause left open and opened again. After a wrong tap it asks to "Try again!", and what was counted still counts. */
+export const reopened = (s: Pick<PauseState, 'wrong' | 'hints' | 'unpromptedError'>): PauseState => ({
+  phase: s.wrong ? 'again' : 'ask',
+  wrong: s.wrong,
+  hints: s.hints,
+  unpromptedError: s.unpromptedError,
+});

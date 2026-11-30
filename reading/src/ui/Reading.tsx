@@ -1,21 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { setMuted as setTonesMuted } from '@mq/ui/early/sounds';
 import { setVoicePolicy } from '@mq/ui/early/useSpeech';
 import { wordText, type Book as BookData } from '../content/books';
 import { setBurstsMuted } from '../audio/bursts';
 import { setMuted, stop } from '../audio/narrator';
 import type { ReadingRepo } from '../data/readingRepo';
 import type { Pause } from '../engine/pauses';
+import { addGems, drop, put, take, type Place } from '../session/places';
 import type { Play } from '../session/play';
-import { Book } from './Book';
+import { Book, type Here } from './Book';
 import { Cover } from './Cover';
 import { End } from './End';
 import { GrownUps } from './GrownUps';
 import { Rack } from './Rack';
+import { RackButton } from './RackButton';
 
 type View =
   | { name: 'rack' }
   | { name: 'cover'; book: BookData }
-  | { name: 'book'; book: BookData; plan: Pause[]; key: number }
+  | { name: 'book'; book: BookData; plan: Pause[]; key: number; start?: Place }
   | { name: 'end'; book: BookData; words: string[]; gems: number };
 
 interface Props {
@@ -37,6 +40,13 @@ export function Reading({ repo, play, kidId, wallet }: Props) {
   const [earned, setEarned] = useState(0);
   // The words the child tapped in this reading: the end strip lists these, never one the narrator tapped.
   const tapped = useRef<string[]>([]);
+  // `leave` runs from a hold timer set in an older render, so all it reads is in refs.
+  const inBook = useRef<{ book: BookData; plan: Pause[] } | null>(null);
+  const here = useRef<Here | null>(null);
+  const added = useRef(0);
+  /** The reading whose pays count here: 0 once its book has been left. */
+  const readingKey = useRef(0);
+  const readings = useRef(0);
 
   const paidBy = useCallback(
     async (paying: Promise<number>) => {
@@ -66,17 +76,50 @@ export function Reading({ repo, play, kidId, wallet }: Props) {
     setMute(next);
     setMuted(next);
     setBurstsMuted(next);
+    setTonesMuted(next);
     setVoicePolicy({ muted: next, locked: false });
     if (next) stop();
   };
 
-  const start = (book: BookData) => {
-    setEarned(0);
-    tapped.current = [];
-    setView({ name: 'book', book, plan: play.plan(book), key: Date.now() });
+  /** Reads a book from page 1 with a new plan, or from `place` with its own. */
+  const start = (book: BookData, place?: Place | null) => {
+    const plan = place?.plan ?? play.plan(book);
+    const key = ++readings.current;
+    readingKey.current = key;
+    inBook.current = { book, plan };
+    here.current = null;
+    added.current = place?.gems ?? 0;
+    setEarned(added.current);
+    tapped.current = [...(place?.words ?? [])];
+    setView({ name: 'book', book, plan, key, start: place ?? undefined });
+  };
+
+  /** The Rack button: the place is kept and the book closes. No chest, no read count, no outcome. */
+  const leave = () => {
+    const open = inBook.current;
+    const at = here.current;
+    if (!open || !at) return;
+    const { pause } = at;
+    const done = pause?.phase === 'done';
+    const touched = pause && !done && (pause.wrong > 0 || pause.hints > 0);
+    put(kidId, open.book.id, {
+      page: at.page,
+      plan: open.plan,
+      answered: done ? [...new Set([...at.answered, at.page])] : at.answered,
+      words: [...tapped.current],
+      gems: Math.min(100, added.current),
+      pause: touched ? { wrong: Math.min(99, pause.wrong), hints: Math.min(99, pause.hints), unpromptedError: pause.unpromptedError } : null,
+    });
+    inBook.current = null;
+    readingKey.current = 0;
+    stop();
+    setView({ name: 'rack' });
   };
 
   const finish = async (book: BookData) => {
+    inBook.current = null;
+    // Before the chest is paid: a finished book has no place.
+    drop(kidId, book.id);
     const words = [...tapped.current];
     setView({ name: 'end', book, words, gems: 0 });
     const chest = await paidBy(play.finish(book.id));
@@ -97,7 +140,7 @@ export function Reading({ repo, play, kidId, wallet }: Props) {
       {view.name === 'rack' ? (
         <Rack {...wallet} gems={gems} waiting={waiting} reads={reads} onBook={(book) => setView({ name: 'cover', book })} onGrownUps={() => setGrown(true)} />
       ) : view.name === 'cover' ? (
-        <Cover book={view.book} onRead={() => start(view.book)} onRack={() => setView({ name: 'rack' })} />
+        <Cover book={view.book} onRead={() => start(view.book, take(kidId, view.book.id))} onRack={() => setView({ name: 'rack' })} />
       ) : view.name === 'book' ? (
         <Book
           key={view.key}
@@ -106,18 +149,26 @@ export function Reading({ repo, play, kidId, wallet }: Props) {
           hero={wallet.displayName}
           gems={gems}
           waiting={waiting}
+          start={view.start}
+          onHere={(at) => (here.current = at)}
           onPause={(wordId, result, ms) => {
             if (result.outcome !== 'noTap') {
               const token = view.book.pages.flatMap((p) => p.tokens).find((t) => t.wordId === wordId)!;
               tapped.current.push(wordText(token).toLowerCase());
             }
-            return paidBy(play.pause(view.book.id, wordId, result, ms)).then((n) => setEarned((e) => e + n));
+            return paidBy(play.pause(view.book.id, wordId, result, ms)).then((n) => {
+              if (readingKey.current !== view.key) return addGems(kidId, view.book.id, n);
+              added.current += n;
+              setEarned(added.current);
+            });
           }}
           onFinish={() => void finish(view.book)}
         />
       ) : (
         <End gems={view.gems + earned} words={view.words} hero={wallet.hero} onAgain={() => start(view.book)} onRack={() => setView({ name: 'rack' })} />
       )}
+      {/* Outside Book, with no key: a page turn or a pause never remounts it, so a hold goes on through both. */}
+      {view.name === 'book' ? <RackButton onHold={leave} /> : null}
       {grown ? <GrownUps repo={repo} kidId={kidId} onClose={() => setGrown(false)} /> : null}
     </>
   );

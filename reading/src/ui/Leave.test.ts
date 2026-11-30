@@ -286,7 +286,9 @@ describe('leaving and coming back', () => {
     await left(r, { ...opened, answered: [2], words: ['run'], gems: 1 });
     await reopen(r, 3);
     expect(r.shown('art-cover')).toBe(false);
-    await r.until(() => r.page() === 4);
+    // Page 3 turns, and the narrator stops on page 4 for "hop".
+    await r.toPause();
+    expect(r.q('[data-testid="word-slot"]')!.textContent).toBe('hop');
     expect(r.play.pause).toHaveBeenCalledTimes(1);
   });
 
@@ -367,7 +369,9 @@ describe('leaving and coming back', () => {
     // Page 1 has been read; it turns at 4.5 s.
     await r.run(4000);
     await r.fire('pointerdown');
-    await r.run(1200);
+    await r.run(600);
+    expect(r.page()).toBe(2);
+    await r.run(600);
     expect(place()).toEqual({ ...opened, page: 1 });
   });
 
@@ -496,7 +500,8 @@ describe('finishing', () => {
     // A stale place, as one left by anything else: the finish removes it before it pays the chest.
     put(KID, REX, opened);
     await r.readOut();
-    await r.run(5000);
+    // The count-up, one gem a render.
+    for (let i = 0; i < 10; i++) await r.run(200);
     expect(r.play.finish.mock.calls).toEqual([[REX]]);
     expect([r.at.finished, place()]).toEqual([[null], null]);
     // 1 before the leave, 1 for "hop", a chest of 2.

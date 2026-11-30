@@ -1,14 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { wordText, type Book as BookData } from '../content/books';
 import { withHero } from '../content/hero';
 import { say, stop } from '../audio/narrator';
 import type { PauseResult } from '../engine/ladder';
+import { reopened, type PauseState } from '../engine/pauseFlow';
 import type { Pause as Planned } from '../engine/pauses';
+import type { Place, SavedPause } from '../session/places';
 import { Art, preloadArt } from './Art';
 import { ArtCover } from './ArtCover';
 import { Pause } from './Pause';
 
 const AUTO_NEXT_MS = 4500;
+
+/** Where a reading stands: what a leave keeps. */
+export interface Here {
+  page: number;
+  answered: number[];
+  pause: PauseState | (SavedPause & { phase?: undefined }) | null;
+}
 
 interface Props {
   book: BookData;
@@ -18,15 +27,22 @@ interface Props {
   waiting: number;
   onPause: (wordId: string, result: PauseResult, promptToTapMs: number | null) => unknown;
   onFinish: () => void;
+  /** The place this reading starts at. None: page 1. */
+  start?: Place;
+  /** Told where the reading stands, during each commit. */
+  onHere?: (here: Here) => void;
 }
 
 /** One reading of a book: a page at a time, the narrator stopping at each planned word. */
-export function Book({ book, plan, hero, gems, waiting, onPause, onFinish }: Props) {
-  const [index, setIndex] = useState(0);
+export function Book({ book, plan, hero, gems, waiting, onPause, onFinish, start, onHere }: Props) {
+  const [index, setIndex] = useState(start?.page ?? 0);
   const [lit, setLit] = useState(-1);
   const [paused, setPaused] = useState<number | null>(null);
   const [read, setRead] = useState(false);
-  const answered = useRef(new Set<number>());
+  const answered = useRef(new Set<number>(start?.answered));
+  // The pause of the place, until it has been answered: kept for a second leave while the narrator is still on its way to it.
+  const saved = useRef(start?.pause ?? null);
+  const open = useRef<PauseState | null>(null);
   const turn = useRef(0);
   const page = book.pages[index]!;
   const words = page.tokens.map((t) => withHero(t.text, hero));
@@ -34,6 +50,12 @@ export function Book({ book, plan, hero, gems, waiting, onPause, onFinish }: Pro
   // drawing first. `answered` is a ref: it is added to before setPaused, whose render reads it.
   const hasStop = plan.some((p) => p.page === index);
   const covered = hasStop && !answered.current.has(index);
+
+  const report = (pausing: boolean) =>
+    onHere?.({ page: index, answered: [...answered.current], pause: pausing ? open.current : saved.current });
+  useLayoutEffect(() => {
+    report(paused !== null);
+  });
 
   // Fetched while covered, so the reveal's first frame has it.
   useEffect(() => {
@@ -93,7 +115,13 @@ export function Book({ book, plan, hero, gems, waiting, onPause, onFinish }: Pro
         gems={gems}
         waiting={waiting}
         onAnswer={(result, ms) => onPause(token.wordId!, result, ms)}
+        initial={saved.current ? reopened(saved.current) : undefined}
+        onState={(state) => {
+          open.current = state;
+          report(true);
+        }}
         onDone={() => {
+          saved.current = null;
           answered.current.add(index);
           setPaused(null);
           // The child's word is read: the narrator finishes the sentence.
