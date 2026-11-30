@@ -141,9 +141,9 @@ describe('books', () => {
     }
   });
 
-  it('use the approved page of each book as its cover (plan section 4)', () => {
+  it('use the approved page of each book as its cover (plan section 4, book 3 by VECTOR)', () => {
     const covers = BOOKS.map((b) => `${Number(b.id.slice(0, 2))} p${b.pages.findIndex((p) => p.art === b.cover.art) + 1}`);
-    expect(covers).toEqual(['1 p4', '2 p3', '3 p5', '4 p6', '5 p6', '6 p1', '7 p6', '8 p3', '9 p3', '10 p3']);
+    expect(covers).toEqual(['1 p4', '2 p3', '3 p6', '4 p6', '5 p6', '6 p1', '7 p6', '8 p3', '9 p3', '10 p3']);
   });
 
   it('use no stop page as the cover of books 3 to 8 and 10', () => {
