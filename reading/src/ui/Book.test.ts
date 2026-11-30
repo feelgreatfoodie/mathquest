@@ -232,6 +232,34 @@ describe('the covered drawing', () => {
     expect(p.drawing()).toBe(p.files[0]);
   });
 
+  it('stays covered after a wrong tap and a hint, and a cold cache on a slow device still has the SVG in the first revealed frame', async () => {
+    // A fresh module map, and a fetch that takes 50 ms.
+    vi.resetModules();
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      asked.push(url);
+      await new Promise((r) => setTimeout(r, 50));
+      return { ok: true, text: async () => `<svg data-art="${url.slice('/art/'.length)}"></svg>`, json: async () => ({ r: 'r.mp3' }) };
+    });
+    const p = await open();
+    // Started when the covered page opened, before the narrator reached the word.
+    expect([p.covered(), asked]).toEqual([true, [`/art/${p.files[0]}`]]);
+    await p.run(100);
+    await p.said();
+    await p.wrong();
+    expect([p.phase(), p.hidden()]).toEqual(['dim', true]);
+    await p.run(31_000);
+    await p.click('[aria-label="Hint"]');
+    await p.run(5000);
+    expect([p.phase(), p.hidden()]).toEqual(['again', true]);
+    probe.frames.length = 0;
+    await p.right();
+    await p.run(1300);
+    expect(p.phase()).toBeNull();
+    expect(probe.frames[0]).toBe(true);
+    expect(p.drawing()).toBe(p.files[0]);
+  });
+
   it('preloadArt fills the map without the page, and keeps nothing that is not an SVG', async () => {
     const { preloadArt } = await import('./Art');
     await preloadArt('pre.svg');

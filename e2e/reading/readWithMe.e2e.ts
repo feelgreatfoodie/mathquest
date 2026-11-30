@@ -470,3 +470,55 @@ for (const size of [...SIZES, { width: 1024, height: 768 }]) {
     }
   });
 }
+
+/** With the clock held, opens book 1 and turns to its first covered page. Nothing is said there until the clock runs. */
+async function toCovered(page: Page) {
+  await startBook(page);
+  const next = page.getByRole('button', { name: 'Next page' });
+  for (let i = 0; i < 200 && !(await page.getByTestId('art-cover').count()); i++) {
+    if (await next.isEnabled()) await next.click();
+    else await page.clock.runFor(50);
+  }
+  await expect(page.getByTestId('art-cover')).toBeVisible();
+}
+
+for (const size of SIZES) {
+  test(`a page's drawing is covered until its stop is answered, in the same box, at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.clock.install({ time: 0 });
+    await open(page, runAt(1));
+    await expect(page.getByTestId('rack')).toBeVisible({ timeout: 20_000 });
+    await page.clock.pauseAt(60_000);
+    await toCovered(page);
+    const number = (await page.getByTestId('page').getAttribute('data-page'))!;
+    await expect(page.locator('.page-art svg')).toHaveCount(0);
+    expect(await page.locator('.page-art').innerHTML()).not.toContain('.svg');
+    await fits(page, 'covered', size);
+    const covered = await box(page, '.page-art');
+    const panel = await box(page, '[data-testid="art-cover"]');
+
+    // A reload in the middle of the book: the new reading covers the page again.
+    await page.reload();
+    for (let i = 0; i < 40 && !(await page.getByTestId('rack').count()); i++) await page.clock.runFor(250);
+    await expect(page.getByTestId('rack')).toBeVisible({ timeout: 20_000 });
+    await toCovered(page);
+    await expect(page.getByTestId('page')).toHaveAttribute('data-page', number);
+    await expect(page.locator('.page-art svg')).toHaveCount(0);
+
+    await runUntil(page, async () => (await page.getByTestId('pause').count()) > 0, 50);
+    await right(page);
+    await runUntil(page, async () => (await page.getByTestId('pause').count()) === 0, 100);
+    await expect(page.getByTestId('page')).toHaveAttribute('data-page', number);
+    await expect(page.getByTestId('art-cover')).toHaveCount(0);
+    const drawing = page.locator('.page-art > [data-testid="page-art"] > svg');
+    await expect(drawing).toHaveCount(1);
+    await expect(drawing).toBeVisible();
+    const pop = () => page.getByTestId('page-art').evaluate((el) => getComputedStyle(el).animationName);
+    expect(await pop()).toBe('pop');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await pop()).toBe('none');
+    await fits(page, 'revealed', size);
+    expect(await box(page, '.page-art')).toEqual(covered);
+    expect(await box(page, '[data-testid="page-art"]')).toEqual(panel);
+  });
+}
