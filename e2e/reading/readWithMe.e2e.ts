@@ -545,7 +545,7 @@ for (const size of SIZES) {
     await expect(page.getByTestId('saved')).toHaveCount(10);
     await expect(page.locator('.zzz')).toHaveCount(0);
     await fits(page, 'rack-10', size);
-    // The local player's name is fixed, so the long sentences are written into a page and its pause.
+    // These 3 sentences are written into a page. The pauses with the longest name are in the next test.
     const long = ['Dot can jam on a piano.', 'Zebulonathan and Max had fun.', 'Zebulonathan can fit the bits.'];
     await page.getByTestId('book-10-is-tom-in-the-box').click();
     await page.getByRole('button', { name: 'Read!' }).click();
@@ -554,6 +554,93 @@ for (const size of SIZES) {
       await page.locator('.story').evaluate((el, text) => el.replaceChildren(...text.split(' ').map((w) => Object.assign(document.createElement('span'), { textContent: `${w} ` }))), sentence);
       await fits(page, `long-${i}`, size);
     }
+  });
+}
+
+// The longest player name Math Quest takes: src/ui/screens/Parent.tsx:127, the "Player name" input, maxLength={20}.
+const NAME_LIMIT = 20;
+const LONG_NAME = 'Zebulonathanmaximoss';
+const R1C_SHOTS = process.env.R1C_SHOTS ?? null;
+
+for (const size of [...SIZES, { width: 1024, height: 768 }]) {
+  // Every word is seeded as paused before, so every book pauses on all of its stops, its longest sentence among them.
+  test(`every pause of the 10 books keeps clear of the wallet at ${size.width}x${size.height} with a ${NAME_LIMIT} letter name`, async ({ page }) => {
+    test.setTimeout(240_000);
+    expect(readFileSync('src/ui/screens/Parent.tsx', 'utf8')).toContain(`id="kid-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={${NAME_LIMIT}}`);
+    expect(LONG_NAME).toHaveLength(NAME_LIMIT);
+    await page.setViewportSize(size);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    // Local mode has one made-up player in App.tsx. The dev server's copy of that module gets the long display name, so the
+    // name reaches the pause the way any display name does.
+    let renamed = false;
+    await page.route(/\/src\/App\.tsx(\?|$)/, async (route) => {
+      const response = await route.fetch();
+      const code = await response.text();
+      const body = code.replace(/displayName: ?(["'])Pip\1/, `displayName: "${LONG_NAME}"`);
+      renamed ||= body !== code;
+      await route.fulfill({ response, body });
+    });
+    const words = Object.keys(JSON.parse(readFileSync('reading/src/content/pictures.json', 'utf8')) as object);
+    const seed = { [`reading:v1:${KID}:cards`]: JSON.stringify(Object.fromEntries(words.map((w) => [w, card(w, 1)]))), [`reading:v1:${KID}:gems`]: '42' };
+    await page.clock.install();
+    await open(page, seed);
+    const bad: string[] = [];
+    const heroLines: string[] = [];
+    let least = Infinity;
+    for (const file of readdirSync('reading/src/content/books').filter((f) => /^\d.*\.json$/.test(f)).sort()) {
+      const book = JSON.parse(readFileSync(`reading/src/content/books/${file}`, 'utf8')) as { id: string; pages: { tokens: { pausable?: boolean }[] }[] };
+      const stops = book.pages.flatMap((p, i) => (p.tokens.some((t) => t.pausable) ? [i + 1] : []));
+      await page.evaluate(() => sessionStorage.removeItem('seeded'));
+      await page.goto(READING);
+      await expect(page.getByTestId('rack')).toBeVisible({ timeout: 20_000 });
+      await page.getByTestId(`book-${book.id}`).click();
+      await page.getByRole('button', { name: 'Read!' }).click();
+      // A book pauses at most 5 times: book 2 has 6 stops, and its page 2 is the one left out.
+      for (const stop of stops.length > 5 ? stops.filter((n) => n !== 2) : stops) {
+        const at = `${Number(book.id.slice(0, 2))}.${stop}`;
+        await runUntil(page, async () => (await page.getByTestId('pause').count()) > 0, 100);
+        await expect(page.getByTestId('pause'), at).toHaveAttribute('data-phase', 'ask');
+        await runUntil(page, async () => (await hintButton(page).count()) > 0, 1000);
+        await expect(hintButton(page), at).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const line = (await page.locator('.story').innerText()).trim();
+        if (line.startsWith(LONG_NAME)) heroLines.push(`${at} ${line.slice(LONG_NAME.length + 1)}`);
+        const seen = await page.evaluate(() => {
+          const rect = (el: Element) => el.getBoundingClientRect();
+          const wallet = document.querySelector('.screen.pause > .wallet')!;
+          const slot = document.querySelector('.word-slot')!;
+          const buttons = [...document.querySelectorAll('button')];
+          const parts = [wallet, document.querySelector('.story')!, document.querySelector('.line')!, ...buttons];
+          const out: string[] = [];
+          // 3 tiles, the "?" and the mute.
+          if (buttons.length !== 5) out.push(`${buttons.length} buttons, not 5`);
+          const d = document.documentElement;
+          if (d.scrollHeight > innerHeight || d.scrollWidth > innerWidth) out.push(`scroll ${d.scrollWidth}x${d.scrollHeight}`);
+          for (const el of [...parts, slot]) {
+            const r = rect(el);
+            if (r.top < 0 || r.left < 0 || r.bottom > innerHeight + 0.5 || r.right > innerWidth + 0.5) out.push(`${el.className} off screen`);
+          }
+          parts.forEach((a, i) => {
+            for (const b of parts.slice(i + 1)) {
+              const [x, y] = [rect(a), rect(b)];
+              if (x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom) out.push(`${a.className} overlaps ${b.className}`);
+            }
+          });
+          const gap = Math.floor(rect(slot).top - rect(wallet).bottom);
+          if (gap < 8) out.push(`word slot ${gap}px below the wallet`);
+          return { out, gap };
+        });
+        least = Math.min(least, seen.gap);
+        bad.push(...seen.out.map((m) => `${at}: ${m}`));
+        if (R1C_SHOTS && size.width !== 1024 && !['1', '2', '9'].includes(at.split('.')[0]!)) await page.screenshot({ path: `${R1C_SHOTS}/pause-${at}-${size.width}x${size.height}.png`, animations: 'disabled', scale: 'css' });
+        await right(page);
+        await runUntil(page, async () => (await page.getByTestId('pause').count()) === 0, 100);
+      }
+    }
+    console.log(`${size.width}x${size.height}: least gap ${least}px`);
+    expect(renamed).toBe(true);
+    expect(heroLines).toEqual(expect.arrayContaining(['4.1 has a bin', '6.3 has a net']));
+    expect(bad).toEqual([]);
   });
 }
 
