@@ -176,12 +176,15 @@ describe('books', () => {
 });
 
 describe('page art', () => {
-  it('has plain drawings: no script, event, image, link, foreign object, label or placeholder', () => {
-    const files = readdirSync(ART).filter((f) => f.endsWith('.svg'));
-    expect(files).toHaveLength(60);
-    for (const f of files) {
-      const svg = readFileSync(`${ART}/${f}`, 'utf8');
-      expect(svg, f).not.toMatch(/<(script|image|foreignObject|title|desc)\b|\son[a-z]+=|href=(?!["']#)|\{HERO|\{[A-Z]|aria-|\srole=/i);
+  it('has plain drawings: no script, style, animation, use, image, link, data, outside url, label or placeholder', () => {
+    const art = readdirSync(ART).filter((f) => f.endsWith('.svg'));
+    expect(art).toHaveLength(60);
+    const dir = new URL('../../public/pictures', import.meta.url).pathname;
+    const tiles = readdirSync(dir).filter((f) => f.endsWith('.svg'));
+    expect(tiles).toHaveLength(6);
+    for (const f of [...art.map((n) => `${ART}/${n}`), ...tiles.map((n) => `${dir}/${n}`)]) {
+      const svg = readFileSync(f, 'utf8');
+      expect(svg, f).not.toMatch(/<(script|image|foreignObject|title|desc|style|set|use)\b|<animate|data:|url\((?!["']?#)|\son[a-z]+=|href=(?!["']#)|\{HERO|\{[A-Z]|aria-|\srole=/i);
     }
   });
 
