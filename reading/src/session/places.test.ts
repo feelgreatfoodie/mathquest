@@ -46,7 +46,7 @@ describe('a place', () => {
   it('is valid at its edges: no pause, nothing answered, 0 gems and 100, counts of 99', () => {
     const edges: Place[] = [
       { ...good(), pause: null, answered: [], words: [], gems: 0 },
-      { ...good(), gems: 100, pause: { wrong: 99, hints: 99, unpromptedError: false } },
+      { ...good(), words: Array(5).fill('run'), gems: 100, pause: { wrong: 99, hints: 99, unpromptedError: false } },
       { ...good(), page: 0, plan: [], answered: [], words: [], pause: null },
       { ...good(), page: 5, pause: null },
     ];
@@ -74,6 +74,7 @@ describe('a place', () => {
     ['words that are no list', { ...g, words: 'run' }],
     ['a word the book never pauses on', { ...g, words: ['rex'] }],
     ['a word that is no string', { ...g, words: [3] }],
+    ['one word more than a book has pauses', { ...g, words: Array(6).fill('run') }],
     ['gems below 0', { ...g, gems: -1 }],
     ['gems over 100', { ...g, gems: 101 }],
     ['gems that are no integer', { ...g, gems: 0.5 }],

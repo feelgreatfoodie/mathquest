@@ -7,8 +7,8 @@ import { PAUSES_PER_BOOK } from '../engine/constants';
 
 export const PLACES_KEY = 'reading:v1:places';
 const VERSION = 1;
-const GEMS_MAX = 100;
-const COUNT_MAX = 99;
+export const GEMS_MAX = 100;
+export const COUNT_MAX = 99;
 
 export interface SavedPause {
   wrong: number;
@@ -59,7 +59,7 @@ export function validate(bookId: string, value: unknown): Place | null {
   if (!Array.isArray(answered) || !noDuplicate(answered) || !answered.every((p): p is number => planned.includes(p as number))) return null;
 
   const pausable = new Set(book.pages.flatMap((p) => p.tokens.filter((t) => t.pausable).map((t) => wordText(t).toLowerCase())));
-  if (!Array.isArray(words) || !words.every((w): w is string => pausable.has(w as string))) return null;
+  if (!Array.isArray(words) || words.length > PAUSES_PER_BOOK || !words.every((w): w is string => pausable.has(w as string))) return null;
 
   const base = { page, plan: entries, answered: [...answered], words: [...words], gems };
   if (pause === null) return { ...base, pause: null };

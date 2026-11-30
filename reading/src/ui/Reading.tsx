@@ -6,7 +6,7 @@ import { setBurstsMuted } from '../audio/bursts';
 import { setMuted, stop } from '../audio/narrator';
 import type { ReadingRepo } from '../data/readingRepo';
 import type { Pause } from '../engine/pauses';
-import { addGems, drop, put, take, type Place } from '../session/places';
+import { COUNT_MAX, GEMS_MAX, addGems, drop, put, take, type Place } from '../session/places';
 import type { Play } from '../session/play';
 import { Book, type Here } from './Book';
 import { Cover } from './Cover';
@@ -107,8 +107,8 @@ export function Reading({ repo, play, kidId, wallet }: Props) {
       plan: open.plan,
       answered: done ? [...new Set([...at.answered, at.page])] : at.answered,
       words: [...tapped.current],
-      gems: Math.min(100, added.current),
-      pause: touched ? { wrong: Math.min(99, pause.wrong), hints: Math.min(99, pause.hints), unpromptedError: pause.unpromptedError } : null,
+      gems: Math.min(GEMS_MAX, added.current),
+      pause: touched ? { wrong: Math.min(COUNT_MAX, pause.wrong), hints: Math.min(COUNT_MAX, pause.hints), unpromptedError: pause.unpromptedError } : null,
     });
     inBook.current = null;
     readingKey.current = 0;

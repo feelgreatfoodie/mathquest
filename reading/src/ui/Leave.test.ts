@@ -320,6 +320,24 @@ describe('leaving and coming back', () => {
     expect(r.phase()).toBe('ask');
   });
 
+  it('never carries the saved pause to another page', async () => {
+    const r = await open();
+    await r.startBook();
+    await r.toPause();
+    await r.wrong();
+    await r.leave();
+    await r.startBook();
+    await r.toPause();
+    expect(r.phase()).toBe('again');
+    await r.right();
+    await r.run(1300);
+    // Page 4, the next planned one, left before any tap.
+    await r.toPause();
+    expect(r.q('[data-testid="word-slot"]')!.textContent).toBe('hop');
+    await r.leave();
+    expect([place()!.page, place()!.pause]).toEqual([3, null]);
+  });
+
   it('with a right tap in the same tick pays exactly once and counts the page', async () => {
     const r = await open();
     await r.startBook();
