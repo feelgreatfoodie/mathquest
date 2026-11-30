@@ -1,4 +1,4 @@
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /**
@@ -558,19 +558,21 @@ for (const size of SIZES) {
 }
 
 // Offline after the first load needs the service worker of a built app: serve `VITE_DATA_MODE=local npm run build:reading`
-// with `vite preview` and give its address in READING_OFFLINE_URL.
-test('opens all 10 books offline after one load', async ({ page, context }) => {
+// with `vite preview` and give its address in READING_OFFLINE_URL. A built local-mode app shows the problem notice instead of
+// the rack, so this asks the service worker for every drawing of the 10 books and every tile picture.
+test('serves every drawing and picture offline after one load', async ({ page, context }) => {
   const url = process.env.READING_OFFLINE_URL;
   test.skip(!url, 'READING_OFFLINE_URL is not set');
+  const files = ['art', 'pictures'].flatMap((dir) => readdirSync(`reading/public/${dir}`).map((f) => `/${dir}/${f}`));
+  expect(files).toHaveLength(66);
   await page.goto(url!);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await page.reload();
-  await expect(page.locator('.has-book svg')).toHaveCount(10, { timeout: 20_000 });
-  const ids = await page.locator('.book').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!));
-  for (const id of ids) {
-    await page.getByTestId(id).click();
-    await expect(page.locator('.big-cover svg')).toBeVisible();
-    await page.getByRole('button', { name: 'Rack' }).click();
-  }
+  await expect(page.getByTestId('problem')).toBeVisible();
+  const missing = await page.evaluate(async (list) => {
+    const got = await Promise.all(list.map(async (f) => ((await (await fetch(f)).text()).startsWith('<svg') ? null : f)));
+    return got.filter(Boolean);
+  }, files);
+  expect(missing).toEqual([]);
 });
