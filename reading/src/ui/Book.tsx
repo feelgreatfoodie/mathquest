@@ -4,7 +4,8 @@ import { withHero } from '../content/hero';
 import { say, stop } from '../audio/narrator';
 import type { PauseResult } from '../engine/ladder';
 import type { Pause as Planned } from '../engine/pauses';
-import { Art } from './Art';
+import { Art, preloadArt } from './Art';
+import { ArtCover } from './ArtCover';
 import { Pause } from './Pause';
 
 const AUTO_NEXT_MS = 4500;
@@ -29,6 +30,15 @@ export function Book({ book, plan, hero, gems, waiting, onPause, onFinish }: Pro
   const turn = useRef(0);
   const page = book.pages[index]!;
   const words = page.tokens.map((t) => withHero(t.text, hero));
+  // The drawing would show the answer, so a page with a stop still open is covered. Worked out in render, so no frame holds the
+  // drawing first. `answered` is a ref: it is added to before setPaused, whose render reads it.
+  const hasStop = plan.some((p) => p.page === index);
+  const covered = hasStop && !answered.current.has(index);
+
+  // Fetched while covered, so the reveal's first frame has it.
+  useEffect(() => {
+    if (covered) void preloadArt(page.art);
+  }, [covered, page.art]);
 
   /** Reads from word `from`. Stops before the page's planned word until it has been answered. */
   const narrate = useCallback(
@@ -95,7 +105,7 @@ export function Book({ book, plan, hero, gems, waiting, onPause, onFinish }: Pro
   return (
     <main className="screen page" data-testid="page" data-page={index + 1}>
       <div className="panel page-art">
-        <Art file={page.art} testId="page-art" />
+        {covered ? <ArtCover /> : <Art file={page.art} testId="page-art" className={hasStop ? 'reveal' : undefined} />}
       </div>
       <p className="story panel">
         {words.map((w, i) => (
