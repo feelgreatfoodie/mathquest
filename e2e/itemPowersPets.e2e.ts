@@ -144,31 +144,34 @@ for (const vp of VIEWPORTS) {
         expect(s.spots).toHaveLength(chestCountFor(s.trip.tripId, 'meadow', who === 'Wren'));
         await shot(page, who, vp, 'beetle-mound');
         const m = s.mound;
-        const before = await gems(page);
+        let before = await gems(page);
         { const at = standAt(m, 2); await teleport(page, at.x, at.y); }
-        // The walk can cross a monster: answer its question, then tap the mound again.
-        for (let i = 0; i < 6 && (await gems(page)) === before; i++) {
+        // The walk can cross a monster, and its question pays 1 or 2 gems. So the loop ends when the mound is dug, never on a gem
+        // rise, and the dig is counted from the gems after the last answer.
+        for (let i = 0; i < 12 && (await state(page)).mound; i++) {
           await tap(page, m.x, m.y);
           await page.waitForTimeout(900);
           if (await page.locator('.question-modal').isVisible()) {
             await answer(page, who);
             await expect(page.locator('.question-modal')).toHaveCount(0, { timeout: 12_000 });
+            before = await gems(page);
           }
         }
-        await expect.poll(() => gems(page), { timeout: 15_000 }).toBeGreaterThan(before);
+        await expect.poll(() => gems(page), { timeout: 15_000 }).toBe(before + 1);
         await shot(page, who, vp, 'beetle-dug');
         expect((await state(page)).mound).toBeNull();
+        const atDig = await gems(page);
         { const at = standAt(m, 2); await teleport(page, at.x, at.y); }
         await tap(page, m.x, m.y);
         await page.waitForTimeout(1200);
-        expect(await gems(page)).toBe(before + 1);
+        expect(await gems(page)).toBe(atDig);
       });
 
       test('Beetle: a tap 50 px from the mound still walks to it (a 120 px target)', async ({ page }) => {
         await seed(page, who, ['p-beetle'], 'p-beetle');
         await openAdventure(page, who);
         const m = (await state(page)).mound;
-        const before = await gems(page);
+        let before = await gems(page);
         // A tap 50 px from the center, from a stand tile where the canvas (not the walk pad or the top bar) is under the finger.
         const offsets = [[50, 0], [-50, 0], [0, 50], [0, -50], [35, 35], [-35, -35], [35, -35], [-35, 35]];
         let found: { dx: number; dy: number; x: number; y: number } | null = null;
@@ -186,15 +189,17 @@ for (const vp of VIEWPORTS) {
         expect(found, 'the canvas is under the finger at some distance from the mound').toBeTruthy();
         await page.mouse.click(found!.x + found!.dx, found!.y + found!.dy);
         // The walk can cross a monster: its question comes first. Answer it, then walk on to the mound.
-        for (let i = 0; i < 6 && (await gems(page)) === before; i++) {
+        for (let i = 0; i < 12 && (await state(page)).mound; i++) {
           await page.waitForTimeout(900);
           if (await page.locator('.question-modal').isVisible()) {
             await answer(page, who);
             await expect(page.locator('.question-modal')).toHaveCount(0, { timeout: 12_000 });
+            before = await gems(page);
             await tap(page, m.x, m.y);
           }
         }
         await expect.poll(() => gems(page), { timeout: 15_000 }).toBe(before + 1);
+        expect((await state(page)).mound).toBeNull();
       });
 
       test('Dog: the bonus chest stands out of sight, shows near the hero, and pays through the usual question', async ({ page }) => {

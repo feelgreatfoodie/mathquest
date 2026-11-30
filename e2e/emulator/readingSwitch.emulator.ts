@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { FS, MAYA, OWNER, PROJECT, fields, seedFamily, setSignin2 } from './seedSignin2';
+import { parentSignIn } from './parentSignIn';
 
 /**
  * The Reading switch and daily caps in Math Quest Grown-ups (plan D11), and the switch reaching Reading Quest. Runs against
@@ -43,14 +44,7 @@ test('a grown-up turns Reading on and sets the caps, and the player’s Reading 
 
   // The grown-up signs in as the seeded account, through the Auth emulator's popup.
   await setSignin2(false);
-  await page.goto('/');
-  await page.getByTestId('title-grownups').click();
-  const popupPromise = page.waitForEvent('popup');
-  await page.getByRole('button', { name: /sign in with google/i }).click();
-  const popup = await popupPromise;
-  await popup.waitForLoadState('domcontentloaded');
-  await popup.getByText('parent-door@example.com').click({ timeout: 20_000 });
-  await expect(page.getByRole('heading', { name: 'Who is playing?' })).toBeVisible({ timeout: 20_000 });
+  await parentSignIn(page, { door: 'title-grownups', account: 'parent-door@example.com', heading: 'Who is playing?' });
   await page.getByRole('button', { name: 'Grown-ups area' }).click();
   for (const d of GROWN_PIN) await page.locator('.keypad .key', { hasText: new RegExp(`^${d}$`) }).first().click();
   await page.getByRole('button', { name: MAYA.name, exact: true }).click({ timeout: 15_000 });
