@@ -10,6 +10,9 @@ import { FACTS } from '../src/engine/modules/facts';
 const SHOTS = process.env.SCREENSHOTS ? 'docs/screenshots/chests-every-trip' : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const KID = 'kidce100000000000001';
+// A new trip's id (newId keeps 20 hex digits of a UUID) that has 3 chest spots, the one opened before among them.
+const NEW_TRIP = '167a7f95833e454db905';
+const NEW_TRIP_UUID = '167a7f95-833e-454d-b905-000000000000';
 const DAY = 86_400_000;
 const SETTINGS = { modes: { overworld: true }, tracks: { facts: true, multidigit: false, fractions: false }, sessionSize: 8, maxNew: 4, factGroupsUnlocked: 5, paceMultiplier: 3 };
 
@@ -136,14 +139,27 @@ test('key chest: a riddle pays 1 or 2 gems and a key, stays open, survives a reo
   expect(chestsOf(s2).map((e) => e.spotId)).not.toContain(keyChest.spotId);
   await expect(page.getByTestId('ow-chests')).toContainText(`1 of ${total}`);
   // A new trip the same local day keeps the opened chest open: chests refill once per local day, not once per trip.
+  // Only the id of the new trip is fixed: randomUUID answers with it while no trip is stored.
+  await page.addInitScript(
+    ([key, uuid]) => {
+      const real = crypto.randomUUID.bind(crypto);
+      crypto.randomUUID = () => (localStorage.getItem(key!) ? real() : (uuid as ReturnType<typeof real>));
+    },
+    [`mathquest:v1:trip:${KID}`, NEW_TRIP_UUID],
+  );
   await page.evaluate((k) => localStorage.removeItem(`mathquest:v1:trip:${k}`), KID);
   await page.reload();
   await page.locator('.kid-card', { hasText: 'Ada' }).click();
   await page.locator('.mode-card[data-mode="overworld"]').click();
   await expect.poll(() => page.evaluate(() => !!(window as unknown as { __ow?: unknown }).__ow)).toBe(true);
   const s3 = await state(page);
-  expect(s3.trip!.tripId).not.toBe(s1.trip!.tripId);
+  expect(s3.trip!.tripId).toBe(NEW_TRIP);
   expect(s3.trip!.opened).toEqual([keyChest.spotId]);
-  expect(chestsOf(s3).length).toBeGreaterThanOrEqual(3);
+  // The trip has 3 to 5 spots, and one opened today may be among them. Every other spot has a closed chest: here 2 of 3.
+  const spots = s3.spots.map((x) => x.id);
+  expect(spots.length).toBeGreaterThanOrEqual(3);
+  expect(spots).toContain(keyChest.spotId);
+  expect(chestsOf(s3).map((e) => e.spotId).sort()).toEqual(spots.filter((id) => id !== keyChest.spotId).sort());
+  await expect(page.getByTestId('ow-chests')).toContainText(`1 of ${spots.length}`);
   expect(s3.lifetime).toBe(1);
 });
