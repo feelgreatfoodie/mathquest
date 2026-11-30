@@ -411,3 +411,36 @@ describe('the flying gems match the pay', () => {
     expect(p.host.querySelectorAll('.fly')).toHaveLength(1);
   });
 });
+
+// The pay starts in the right tap itself, so a double render or a second tap before the next render must not start another.
+describe('one right tap, one pay', () => {
+  async function strict(taps: number) {
+    const { act, createElement, StrictMode } = await import('react');
+    const { createRoot } = await import('react-dom/client');
+    const { Pause } = await import('./Pause');
+    const { BOOKS } = await import('../content/books');
+    const token = BOOKS.flatMap((b) => b.pages.flatMap((p) => p.tokens)).find((t) => t.wordId === 'w-run' && t.distractors)!;
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    const answered = vi.fn();
+    close = async () => {
+      await act(async () => root.unmount());
+      host.remove();
+    };
+    await act(async () => root.render(createElement(StrictMode, null, createElement(Pause, { before: [], token, gems: 0, waiting: 0, onAnswer: answered, onDone: () => undefined }))));
+    const tile = host.querySelector<HTMLButtonElement>('[data-word="run"]')!;
+    await act(async () => {
+      for (let i = 0; i < taps; i++) tile.click();
+    });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5000)));
+    return answered.mock.calls.length;
+  }
+
+  it('calls onAnswer exactly once under StrictMode', async () => {
+    expect(await strict(1)).toBe(1);
+  });
+
+  it('calls it once for a double tap in one tick', async () => {
+    expect(await strict(2)).toBe(1);
+  });
+});
