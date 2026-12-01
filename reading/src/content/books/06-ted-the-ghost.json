@@ -1,0 +1,140 @@
+{
+ "id": "06-ted-the-ghost",
+ "title": "Ted the Ghost",
+ "stage": 0,
+ "cover": {
+  "art": "06-ted-the-ghost-p1.svg",
+  "villainLine": "Dr. Snooze says: hush, Ted. It is bed time!"
+ },
+ "pages": [
+  {
+   "art": "06-ted-the-ghost-p1.svg",
+   "tokens": [
+    {
+     "text": "Ted"
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "ghost."
+    }
+   ]
+  },
+  {
+   "art": "06-ted-the-ghost-p2.svg",
+   "tokens": [
+    {
+     "text": "Ted"
+    },
+    {
+     "text": "hid"
+    },
+    {
+     "text": "in"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "pot.",
+     "wordId": "w-pot",
+     "pausable": true,
+     "distractors": [
+      "w-bin",
+      "w-box"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "06-ted-the-ghost-p3.svg",
+   "tokens": [
+    {
+     "text": "{HERO}"
+    },
+    {
+     "text": "has"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "net.",
+     "wordId": "w-net",
+     "pausable": true,
+     "distractors": [
+      "w-bat",
+      "w-hat"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "06-ted-the-ghost-p4.svg",
+   "tokens": [
+    {
+     "text": "Run,",
+     "wordId": "w-run",
+     "pausable": true,
+     "distractors": [
+      "w-hop",
+      "w-kick"
+     ]
+    },
+    {
+     "text": "run,"
+    },
+    {
+     "text": "run!"
+    }
+   ]
+  },
+  {
+   "art": "06-ted-the-ghost-p5.svg",
+   "tokens": [
+    {
+     "text": "Ted"
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "in"
+    },
+    {
+     "text": "the"
+    },
+    {
+     "text": "net!",
+     "wordId": "w-net",
+     "pausable": true,
+     "distractors": [
+      "w-box",
+      "w-pot"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "06-ted-the-ghost-p6.svg",
+   "tokens": [
+    {
+     "text": "Ted"
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "pal."
+    }
+   ]
+  }
+ ]
+}

@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LIMIT, checkBundle, pictureFiles } from './check-reading-bundle.mjs';
+import { LIMIT, artFiles, checkBundle, pictureFiles } from './check-reading-bundle.mjs';
 
 // Reading's bundle (plan D10, D12): under 400 KB gzipped, art, pictures, sounds and fonts apart; no review page.
 const dist = (files: Record<string, string>) => {
@@ -33,8 +33,15 @@ describe('check-reading-bundle', () => {
     expect(checkBundle(dist({ ...files, 'sw.js': 's.precacheAndRoute([])' }), ['pictures/a.svg']).problems).toEqual(['pictures/a.svg is not precached']);
     expect(checkBundle(dist({ 'index.html': 'x', 'sw.js': listed }), ['pictures/a.svg']).problems).toEqual(['pictures/a.svg is not in the build']);
   });
-  it('checks the 3 drawn pictures', () => {
-    expect(pictureFiles()).toEqual(['pictures/hop.svg', 'pictures/kick.svg', 'pictures/hug.svg']);
+  it('checks the 6 drawn pictures', () => {
+    expect(pictureFiles()).toEqual(['hop', 'kick', 'hug', 'jet', 'bin', 'pot'].map((w) => `pictures/${w}.svg`));
+  });
+  it('checks the 60 page drawings, so each is built and precached', () => {
+    const files = artFiles();
+    expect(files).toHaveLength(60);
+    expect(files).toContain('art/10-is-tom-in-the-box-p6.svg');
+    const built = Object.fromEntries([['index.html', 'x'], ['sw.js', 's.precacheAndRoute([])'], ...files.map((f) => [f, '<svg/>'])]);
+    expect(checkBundle(dist(built), files).problems).toHaveLength(60);
   });
   it('is not given the review page as a build input', () => {
     expect(readFileSync(new URL('../reading/vite.config.ts', import.meta.url), 'utf8')).not.toContain('sound-review');

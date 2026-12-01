@@ -28,5 +28,5 @@ export function Art({ file, className, testId }: { file: string; className?: str
       live = false;
     };
   }, [file]);
-  return <div className={`art ${className ?? ''}`} data-testid={testId} dangerouslySetInnerHTML={{ __html: svg }} />;
+  return <div className={`art ${className ?? ''}`} aria-hidden="true" data-testid={testId} dangerouslySetInnerHTML={{ __html: svg }} />;
 }

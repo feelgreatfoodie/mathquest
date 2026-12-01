@@ -21,6 +21,72 @@
    "Max got a hug."
   ]
  },
+ "03-zip-the-bot": {
+  "title": "Zip the Bot",
+  "sentences": [
+   "Zip is a bot.",
+   "Zip has a jet.",
+   "Up, up, up!",
+   "Zip met a bug.",
+   "The bug can zap!",
+   "Zip and the bug had fun."
+  ]
+ },
+ "04-the-big-red-bus": {
+  "title": "The Big Red Bus",
+  "sentences": [
+   "{HERO} has a bin.",
+   "The bin has red bits.",
+   "{HERO} can fit the bits.",
+   "Tap, tap, tap!",
+   "It is a big red bus!",
+   "{HERO} did it!"
+  ]
+ },
+ "05-pip-the-pawn": {
+  "title": "Pip the Pawn",
+  "sentences": [
+   "Pip is a pawn.",
+   "Pip can go up.",
+   "Pip ran and ran.",
+   "Pip got to the top!",
+   "Pip got a big hat.",
+   "Pip can win!"
+  ]
+ },
+ "06-ted-the-ghost": {
+  "title": "Ted the Ghost",
+  "sentences": [
+   "Ted is a ghost.",
+   "Ted hid in a pot.",
+   "{HERO} has a net.",
+   "Run, run, run!",
+   "Ted is in the net!",
+   "Ted is a pal."
+  ]
+ },
+ "07-the-big-jam": {
+  "title": "The Big Jam",
+  "sentences": [
+   "Gus is a cat.",
+   "Gus can jam on a guitar.",
+   "Dot is a pig.",
+   "Dot can jam on a piano.",
+   "Bud can hit a tin can.",
+   "It is a big jam!"
+  ]
+ },
+ "08-up-the-hill": {
+  "title": "Up the Hill",
+  "sentences": [
+   "{HERO} has a bike.",
+   "Max sat in a box.",
+   "Up, up the hill.",
+   "The sun is hot.",
+   "Zip! Zip! Zip!",
+   "{HERO} and Max had fun."
+  ]
+ },
  "09-hop-kip-hop": {
   "title": "Hop, Kip, Hop!",
   "sentences": [
@@ -30,6 +96,17 @@
    "Yuk! A bad bat!",
    "Hop, Kip, hop!",
    "Kip got ten gems!"
+  ]
+ },
+ "10-is-tom-in-the-box": {
+  "title": "Is Tom in the Box?",
+  "sentences": [
+   "Tom the cat is lost.",
+   "Is Tom in the box? No!",
+   "Is Tom in the bag? No!",
+   "Is Tom in the tub? No!",
+   "Is Tom in the bed? Yes!",
+   "Tom had a nap."
   ]
  }
 }

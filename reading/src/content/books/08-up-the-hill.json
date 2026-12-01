@@ -1,0 +1,128 @@
+{
+ "id": "08-up-the-hill",
+ "title": "Up the Hill",
+ "stage": 0,
+ "cover": {
+  "art": "08-up-the-hill-p3.svg",
+  "villainLine": "Dr. Snooze says: that hill is too big. Nap now!"
+ },
+ "pages": [
+  {
+   "art": "08-up-the-hill-p1.svg",
+   "tokens": [
+    {
+     "text": "{HERO}"
+    },
+    {
+     "text": "has"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "bike."
+    }
+   ]
+  },
+  {
+   "art": "08-up-the-hill-p2.svg",
+   "tokens": [
+    {
+     "text": "Max"
+    },
+    {
+     "text": "sat"
+    },
+    {
+     "text": "in"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "box.",
+     "wordId": "w-box",
+     "pausable": true,
+     "distractors": [
+      "w-pot",
+      "w-bus"
+     ]
+    }
+   ]
+  },
+  {
+   "art": "08-up-the-hill-p3.svg",
+   "tokens": [
+    {
+     "text": "Up,"
+    },
+    {
+     "text": "up"
+    },
+    {
+     "text": "the"
+    },
+    {
+     "text": "hill."
+    }
+   ]
+  },
+  {
+   "art": "08-up-the-hill-p4.svg",
+   "tokens": [
+    {
+     "text": "The"
+    },
+    {
+     "text": "sun",
+     "wordId": "w-sun",
+     "pausable": true,
+     "distractors": [
+      "w-pot",
+      "w-pig"
+     ]
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "hot."
+    }
+   ]
+  },
+  {
+   "art": "08-up-the-hill-p5.svg",
+   "tokens": [
+    {
+     "text": "Zip!"
+    },
+    {
+     "text": "Zip!"
+    },
+    {
+     "text": "Zip!"
+    }
+   ]
+  },
+  {
+   "art": "08-up-the-hill-p6.svg",
+   "tokens": [
+    {
+     "text": "{HERO}"
+    },
+    {
+     "text": "and"
+    },
+    {
+     "text": "Max"
+    },
+    {
+     "text": "had"
+    },
+    {
+     "text": "fun."
+    }
+   ]
+  }
+ ]
+}

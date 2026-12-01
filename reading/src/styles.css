@@ -144,7 +144,7 @@ button, input { font: inherit; color: inherit; }
 .screen.pause > .wallet { position: fixed; top: calc(14px + env(safe-area-inset-top)); right: 28px; }
 .fly { position: fixed; left: 50%; top: 70%; z-index: 2; pointer-events: none; opacity: 0; animation: fly 0.9s ease-in calc(var(--i) * 0.15s) forwards; }
 @keyframes fly { 0% { opacity: 1; } 90% { opacity: 1; } 100% { left: calc(100% - 140px); top: 40px; opacity: 0; } }
-.screen.pause { justify-content: space-evenly; }
+.screen.pause { justify-content: space-evenly; padding-top: calc(60px + env(safe-area-inset-top)); }
 .line { font-size: 36px; font-weight: 700; }
 .tiles { display: flex; gap: 24px; justify-content: center; }
 .choice { width: 220px; height: 220px; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }

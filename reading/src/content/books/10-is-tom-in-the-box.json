@@ -1,0 +1,170 @@
+{
+ "id": "10-is-tom-in-the-box",
+ "title": "Is Tom in the Box?",
+ "stage": 0,
+ "cover": {
+  "art": "10-is-tom-in-the-box-p3.svg",
+  "villainLine": "Dr. Snooze says: Tom can stay lost. Zzz!"
+ },
+ "pages": [
+  {
+   "art": "10-is-tom-in-the-box-p1.svg",
+   "tokens": [
+    {
+     "text": "Tom"
+    },
+    {
+     "text": "the"
+    },
+    {
+     "text": "cat",
+     "wordId": "w-cat",
+     "pausable": true,
+     "distractors": [
+      "w-pup",
+      "w-pig"
+     ]
+    },
+    {
+     "text": "is"
+    },
+    {
+     "text": "lost."
+    }
+   ]
+  },
+  {
+   "art": "10-is-tom-in-the-box-p2.svg",
+   "tokens": [
+    {
+     "text": "Is"
+    },
+    {
+     "text": "Tom"
+    },
+    {
+     "text": "in"
+    },
+    {
+     "text": "the"
+    },
+    {
+     "text": "box?",
+     "wordId": "w-box",
+     "pausable": true,
+     "distractors": [
+      "w-pot",
+      "w-bus"
+     ]
+    },
+    {
+     "text": "No!"
+    }
+   ]
+  },
+  {
+   "art": "10-is-tom-in-the-box-p3.svg",
+   "tokens": [
+    {
+     "text": "Is"
+    },
+    {
+     "text": "Tom"
+    },
+    {
+     "text": "in"
+    },
+    {
+     "text": "the"
+    },
+    {
+     "text": "bag?"
+    },
+    {
+     "text": "No!"
+    }
+   ]
+  },
+  {
+   "art": "10-is-tom-in-the-box-p4.svg",
+   "tokens": [
+    {
+     "text": "Is"
+    },
+    {
+     "text": "Tom"
+    },
+    {
+     "text": "in"
+    },
+    {
+     "text": "the"
+    },
+    {
+     "text": "tub?",
+     "wordId": "w-tub",
+     "pausable": true,
+     "distractors": [
+      "w-bed",
+      "w-pot"
+     ]
+    },
+    {
+     "text": "No!"
+    }
+   ]
+  },
+  {
+   "art": "10-is-tom-in-the-box-p5.svg",
+   "tokens": [
+    {
+     "text": "Is"
+    },
+    {
+     "text": "Tom"
+    },
+    {
+     "text": "in"
+    },
+    {
+     "text": "the"
+    },
+    {
+     "text": "bed?",
+     "wordId": "w-bed",
+     "pausable": true,
+     "distractors": [
+      "w-bus",
+      "w-pot"
+     ]
+    },
+    {
+     "text": "Yes!"
+    }
+   ]
+  },
+  {
+   "art": "10-is-tom-in-the-box-p6.svg",
+   "tokens": [
+    {
+     "text": "Tom"
+    },
+    {
+     "text": "had"
+    },
+    {
+     "text": "a"
+    },
+    {
+     "text": "nap.",
+     "wordId": "w-nap",
+     "pausable": true,
+     "distractors": [
+      "w-hug",
+      "w-hat"
+     ]
+    }
+   ]
+  }
+ ]
+}

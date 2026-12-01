@@ -1,4 +1,4 @@
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /**
@@ -107,7 +107,7 @@ test('rack, book, pause, a first try pays 1, a chest of 1 to 3, and the rack sho
   await open(page, runAt(0));
   await expect(page.getByTestId('rack')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('slot')).toHaveCount(10);
-  await expect(page.locator('.has-book')).toHaveCount(3);
+  await expect(page.locator('.has-book')).toHaveCount(10);
   await expect(gems(page)).toHaveText('0');
   await startBook(page);
   await toPause(page);
@@ -338,7 +338,7 @@ test('the word-to-picture sheet shows every entry', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1180, height: 820 } });
   const page = await context.newPage();
   const cells = Object.entries(list).map(([w, p]) => `<div><span>${p.file ? drawn(p.file) : p.value}</span><b>${w.slice(2)}</b></div>`).join('');
-  await page.setContent(`<meta charset="utf-8"><style>body{margin:20px;display:grid;grid-template-columns:repeat(5,1fr);gap:14px;font-family:system-ui}div{border:3px solid #111;display:flex;flex-direction:column;align-items:center;padding:8px}span{font-size:84px}b{font-size:30px}</style>${cells}`);
+  await page.setContent(`<meta charset="utf-8"><style>body{margin:20px;display:grid;grid-template-columns:repeat(7,1fr);gap:14px;font-family:system-ui}div{border:3px solid #111;display:flex;flex-direction:column;align-items:center;padding:8px}span{font-size:84px}b{font-size:30px}</style>${cells}`);
   await expect(page.locator('div')).toHaveCount(Object.keys(list).length);
   expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/pictures.png` });
@@ -522,3 +522,144 @@ for (const size of SIZES) {
     expect(await box(page, '[data-testid="page-art"]')).toEqual(panel);
   });
 }
+
+for (const id of ['04-the-big-red-bus', '10-is-tom-in-the-box']) {
+  test(`reads ${id} to the end`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await open(page);
+    await page.getByTestId(`book-${id}`).click();
+    await page.getByRole('button', { name: 'Read!' }).click();
+    expect(await readThrough(page)).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Rack' }).click();
+    await expect(page.getByTestId(`book-${id}`).getByTestId('saved')).toHaveText('Saved! ×1');
+  });
+}
+
+for (const size of SIZES) {
+  test(`10 saved covers, and the longest sentences with a 12 letter name, fit ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const ids = ['01-rex-can-hop', '02-max-can-kick', '03-zip-the-bot', '04-the-big-red-bus', '05-pip-the-pawn', '06-ted-the-ghost', '07-the-big-jam', '08-up-the-hill', '09-hop-kip-hop', '10-is-tom-in-the-box'];
+    const reads = Object.fromEntries(ids.map((id) => [id, 1]));
+    await open(page, { [`reading:v1:${KID}:state`]: JSON.stringify({ readingGemsToday: { date: '', count: 0 }, reads, recentAwardIds: [] }) });
+    await expect(page.locator('.has-book svg')).toHaveCount(10, { timeout: 20_000 });
+    await expect(page.getByTestId('saved')).toHaveCount(10);
+    await expect(page.locator('.zzz')).toHaveCount(0);
+    await fits(page, 'rack-10', size);
+    // These 3 sentences are written into a page. The pauses with the longest name are in the next test.
+    const long = ['Dot can jam on a piano.', 'Zebulonathan and Max had fun.', 'Zebulonathan can fit the bits.'];
+    await page.getByTestId('book-10-is-tom-in-the-box').click();
+    await page.getByRole('button', { name: 'Read!' }).click();
+    await expect(page.getByTestId('page')).toBeVisible();
+    for (const [i, sentence] of long.entries()) {
+      await page.locator('.story').evaluate((el, text) => el.replaceChildren(...text.split(' ').map((w) => Object.assign(document.createElement('span'), { textContent: `${w} ` }))), sentence);
+      await fits(page, `long-${i}`, size);
+    }
+  });
+}
+
+// The longest player name Math Quest takes: src/ui/screens/Parent.tsx:127, the "Player name" input, maxLength={20}.
+const NAME_LIMIT = 20;
+const LONG_NAME = 'Zebulonathanmaximoss';
+const R1C_SHOTS = process.env.R1C_SHOTS ?? null;
+
+for (const size of [...SIZES, { width: 1024, height: 768 }]) {
+  // Every word is seeded as paused before, so every book pauses on all of its stops, its longest sentence among them.
+  test(`every pause of the 10 books keeps clear of the wallet at ${size.width}x${size.height} with a ${NAME_LIMIT} letter name`, async ({ page }) => {
+    test.setTimeout(240_000);
+    expect(readFileSync('src/ui/screens/Parent.tsx', 'utf8')).toContain(`id="kid-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={${NAME_LIMIT}}`);
+    expect(LONG_NAME).toHaveLength(NAME_LIMIT);
+    await page.setViewportSize(size);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    // Local mode has one made-up player in App.tsx. The dev server's copy of that module gets the long display name, so the
+    // name reaches the pause the way any display name does.
+    let renamed = false;
+    await page.route(/\/src\/App\.tsx(\?|$)/, async (route) => {
+      const response = await route.fetch();
+      const code = await response.text();
+      const body = code.replace(/displayName: ?(["'])Pip\1/, `displayName: "${LONG_NAME}"`);
+      renamed ||= body !== code;
+      await route.fulfill({ response, body });
+    });
+    const words = Object.keys(JSON.parse(readFileSync('reading/src/content/pictures.json', 'utf8')) as object);
+    const seed = { [`reading:v1:${KID}:cards`]: JSON.stringify(Object.fromEntries(words.map((w) => [w, card(w, 1)]))), [`reading:v1:${KID}:gems`]: '42' };
+    await page.clock.install();
+    await open(page, seed);
+    const bad: string[] = [];
+    const heroLines: string[] = [];
+    let least = Infinity;
+    for (const file of readdirSync('reading/src/content/books').filter((f) => /^\d.*\.json$/.test(f)).sort()) {
+      const book = JSON.parse(readFileSync(`reading/src/content/books/${file}`, 'utf8')) as { id: string; pages: { tokens: { pausable?: boolean }[] }[] };
+      const stops = book.pages.flatMap((p, i) => (p.tokens.some((t) => t.pausable) ? [i + 1] : []));
+      await page.evaluate(() => sessionStorage.removeItem('seeded'));
+      await page.goto(READING);
+      await expect(page.getByTestId('rack')).toBeVisible({ timeout: 20_000 });
+      await page.getByTestId(`book-${book.id}`).click();
+      await page.getByRole('button', { name: 'Read!' }).click();
+      // A book pauses at most 5 times: book 2 has 6 stops, and its page 2 is the one left out.
+      for (const stop of stops.length > 5 ? stops.filter((n) => n !== 2) : stops) {
+        const at = `${Number(book.id.slice(0, 2))}.${stop}`;
+        await runUntil(page, async () => (await page.getByTestId('pause').count()) > 0, 100);
+        await expect(page.getByTestId('pause'), at).toHaveAttribute('data-phase', 'ask');
+        await runUntil(page, async () => (await hintButton(page).count()) > 0, 1000);
+        await expect(hintButton(page), at).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const line = (await page.locator('.story').innerText()).trim();
+        if (line.startsWith(LONG_NAME)) heroLines.push(`${at} ${line.slice(LONG_NAME.length + 1)}`);
+        const seen = await page.evaluate(() => {
+          const rect = (el: Element) => el.getBoundingClientRect();
+          const wallet = document.querySelector('.screen.pause > .wallet')!;
+          const slot = document.querySelector('.word-slot')!;
+          const buttons = [...document.querySelectorAll('button')];
+          const parts = [wallet, document.querySelector('.story')!, document.querySelector('.line')!, ...buttons];
+          const out: string[] = [];
+          // 3 tiles, the "?" and the mute.
+          if (buttons.length !== 5) out.push(`${buttons.length} buttons, not 5`);
+          const d = document.documentElement;
+          if (d.scrollHeight > innerHeight || d.scrollWidth > innerWidth) out.push(`scroll ${d.scrollWidth}x${d.scrollHeight}`);
+          for (const el of [...parts, slot]) {
+            const r = rect(el);
+            if (r.top < 0 || r.left < 0 || r.bottom > innerHeight + 0.5 || r.right > innerWidth + 0.5) out.push(`${el.className} off screen`);
+          }
+          parts.forEach((a, i) => {
+            for (const b of parts.slice(i + 1)) {
+              const [x, y] = [rect(a), rect(b)];
+              if (x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom) out.push(`${a.className} overlaps ${b.className}`);
+            }
+          });
+          const gap = Math.floor(rect(slot).top - rect(wallet).bottom);
+          if (gap < 8) out.push(`word slot ${gap}px below the wallet`);
+          return { out, gap };
+        });
+        least = Math.min(least, seen.gap);
+        bad.push(...seen.out.map((m) => `${at}: ${m}`));
+        if (R1C_SHOTS && size.width !== 1024 && !['1', '2', '9'].includes(at.split('.')[0]!)) await page.screenshot({ path: `${R1C_SHOTS}/pause-${at}-${size.width}x${size.height}.png`, animations: 'disabled', scale: 'css' });
+        await right(page);
+        await runUntil(page, async () => (await page.getByTestId('pause').count()) === 0, 100);
+      }
+    }
+    console.log(`${size.width}x${size.height}: least gap ${least}px`);
+    expect(renamed).toBe(true);
+    expect(heroLines).toEqual(expect.arrayContaining(['4.1 has a bin', '6.3 has a net']));
+    expect(bad).toEqual([]);
+  });
+}
+
+// Offline after the first load needs the service worker of a built app: serve `VITE_DATA_MODE=local npm run build:reading`
+// with `vite preview` and give its address in READING_OFFLINE_URL. A built local-mode app shows the problem notice instead of
+// the rack, so this asks the service worker for every drawing of the 10 books and every tile picture.
+test('serves every drawing and picture offline after one load', async ({ page, context }) => {
+  const url = process.env.READING_OFFLINE_URL;
+  test.skip(!url, 'READING_OFFLINE_URL is not set');
+  const files = ['art', 'pictures'].flatMap((dir) => readdirSync(`reading/public/${dir}`).map((f) => `/${dir}/${f}`));
+  expect(files).toHaveLength(66);
+  await page.goto(url!);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByTestId('problem')).toBeVisible();
+  const missing = await page.evaluate(async (list) => {
+    const got = await Promise.all(list.map(async (f) => ((await (await fetch(f)).text()).startsWith('<svg') ? null : f)));
+    return got.filter(Boolean);
+  }, files);
+  expect(missing).toEqual([]);
+});
