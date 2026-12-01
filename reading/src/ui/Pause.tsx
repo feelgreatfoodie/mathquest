@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { UiIcon } from '@mq/ui/sprites';
 import { PICTURES, idWord, wordText, type Token } from '../content/books';
 import { burst } from '../audio/bursts';
@@ -46,13 +46,32 @@ interface Props {
   onAnswer: (result: PauseResult, promptToTapMs: number | null) => unknown;
   /** The pause is over. */
   onDone: () => void;
+  /** A pause left open before, reopened. Read once, at the opening. */
+  initial?: PauseState;
+  /** The pause as it stands, so a leave can keep it. */
+  onState?: (state: PauseState) => void;
 }
 
-export function Pause({ before, token, gems, waiting: queued, onAnswer, onDone }: Props) {
+export function Pause({ before, token, gems, waiting: queued, onAnswer, onDone, initial, onState }: Props) {
   const word = wordText(token).toLowerCase();
   const wordId = token.wordId!;
   const choices = useMemo(() => shuffled([wordId, ...token.distractors!]), [wordId, token]);
-  const [state, setState] = useState<PauseState>(startPause);
+  const [state, setState] = useState<PauseState>(() => initial ?? startPause());
+  // The same state, moved in the tap itself: a leave in the same tick, before the next render, sees the tap.
+  const current = useRef(state);
+  const report = useRef(onState);
+  report.current = onState;
+  const move = (change: (s: PauseState) => PauseState) => {
+    current.current = change(current.current);
+    setState(current.current);
+    report.current?.(current.current);
+    return current.current;
+  };
+  useLayoutEffect(() => {
+    report.current?.(current.current);
+  }, []);
+  /** The result's pay, started in the right tap. */
+  const paying = useRef<unknown>(undefined);
   const [lit, setLit] = useState(-1);
   const [wiggle, setWiggle] = useState<string | null>(null);
   const [hintShown, setHintShown] = useState(false);
@@ -74,7 +93,7 @@ export function Pause({ before, token, gems, waiting: queued, onAnswer, onDone }
     if (state.phase === 'done' || state.phase === 'dim') return;
     // The first press sounds the first letter, each later one the whole word letter by letter.
     const count = presses.current++ ? Infinity : 1;
-    setState(hint);
+    move(hint);
     stopHint.current();
     stop();
     let cancelled = false;
@@ -106,7 +125,7 @@ export function Pause({ before, token, gems, waiting: queued, onAnswer, onDone }
 
   useEffect(() => {
     if (state.phase === 'dim') {
-      const t = setTimeout(() => setState(dimEnded), DIM_MS);
+      const t = setTimeout(() => move(dimEnded), DIM_MS);
       return () => clearTimeout(t);
     }
     if (state.phase === 'again') {
@@ -118,9 +137,7 @@ export function Pause({ before, token, gems, waiting: queued, onAnswer, onDone }
     burst('pow');
     burst('bark');
     void say(['You', 'read', `${word}!`]);
-    atAnswer.current = { owed: gems + queued, at: Date.now() };
-    const paying = answer.current({ outcome: state.outcome!, unpromptedError: state.unpromptedError }, tapped.current);
-    void Promise.race([Promise.resolve(paying).catch(() => undefined), wait(FLY_WAIT_MS)]).then(() => setPaid(true));
+    void Promise.race([Promise.resolve(paying.current).catch(() => undefined), wait(FLY_WAIT_MS)]).then(() => setPaid(true));
   }, [state.phase]);
 
   // As many gems fly as this answer added to the total and the waiting count: none when the day's cap paid nothing.
@@ -133,14 +150,18 @@ export function Pause({ before, token, gems, waiting: queued, onAnswer, onDone }
   }, [paid]);
 
   const pick = (choice: string) => {
-    if (state.phase === 'done' || state.phase === 'dim') return;
+    if (current.current.phase === 'done' || current.current.phase === 'dim') return;
     const right = choice === wordId;
     if (right) tapped.current = Date.now() - opened.current;
     else {
       setWiggle(null);
       requestAnimationFrame(() => setWiggle(choice));
     }
-    setState((s) => tap(s, right));
+    const { phase, outcome, unpromptedError } = move((s) => tap(s, right));
+    if (phase !== 'done') return;
+    // Paid here and not in an effect, which a leave in the same tick would skip.
+    atAnswer.current = { owed: gems + queued, at: Date.now() };
+    paying.current = answer.current({ outcome: outcome!, unpromptedError }, tapped.current);
   };
 
   const parts = segments(word);

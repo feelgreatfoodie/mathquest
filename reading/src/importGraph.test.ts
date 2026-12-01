@@ -26,6 +26,8 @@ const ALLOWED = new Set([
   'src/ui/KeyGlyph.tsx',
   'src/ui/PinPad.tsx', // Math Quest's digit passcode pad: the same dots, shake and error line
   'src/ui/Keypad.tsx', // the keys PinPad renders
+  'src/ui/early/HoldButton.tsx', // the Rack button's hold: Math Quest's timing and drift rules. It writes nothing
+  'src/ui/early/sounds.ts', // HoldButton's rising tone, which Reading's mute silences. WebAudio only
 ]);
 
 /** Named in the plan as never importable: each can write a kid's data. */

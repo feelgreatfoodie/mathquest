@@ -16,6 +16,10 @@ interface Props {
   label?: string;
   /** How long the hold lasts. Defaults to HOLD_MS. */
   ms?: number;
+  /** What a short touch says. `null`: no speech call at all. */
+  speech?: string | null;
+  /** The label of the bubble a short touch shows. */
+  hintLabel?: string;
   children: React.ReactNode;
 }
 
@@ -23,7 +27,7 @@ interface Props {
  * Acts only after a 1.2 s hold, so a small finger cannot leave by accident.
  * A release before that wiggles the button, shows a hand-and-clock bubble and says how to use it.
  */
-export function HoldButton({ onHold, label = 'Hold to leave', ms = HOLD_MS, children }: Props) {
+export function HoldButton({ onHold, label = 'Hold to leave', ms = HOLD_MS, speech = HINT_SPEECH, hintLabel = 'Hold to go home', children }: Props) {
   const [holding, setHolding] = useState(false);
   const [hint, setHint] = useState(false);
   const [wiggle, setWiggle] = useState(false);
@@ -51,8 +55,9 @@ export function HoldButton({ onHold, label = 'Hold to leave', ms = HOLD_MS, chil
     hintTimer.current = setTimeout(() => setHint(false), HINT_MS);
     wiggleTimer.current = setTimeout(() => { setWiggle(false); setPeek(false); }, WIGGLE_MS);
     unlockSounds();
+    if (speech === null) return;
     unlockSpeech();
-    void speak(HINT_SPEECH);
+    void speak(speech);
   };
 
   const start = (x: number, y: number) => {
@@ -116,7 +121,7 @@ export function HoldButton({ onHold, label = 'Hold to leave', ms = HOLD_MS, chil
         <span className="hold-ring" aria-hidden="true" />
       </button>
       {hint ? (
-        <span className="hold-hint" role="status" aria-label="Hold to go home">
+        <span className="hold-hint" role="status" aria-label={hintLabel}>
           <svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.8-2.4L3 14.5a1.6 1.6 0 0 1 2.5-2L8 15" />
           </svg>

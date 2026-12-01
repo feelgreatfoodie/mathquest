@@ -612,8 +612,8 @@ for (const size of [...SIZES, { width: 1024, height: 768 }]) {
           const buttons = [...document.querySelectorAll('button')];
           const parts = [wallet, document.querySelector('.story')!, document.querySelector('.line')!, ...buttons];
           const out: string[] = [];
-          // 3 tiles, the "?" and the mute.
-          if (buttons.length !== 5) out.push(`${buttons.length} buttons, not 5`);
+          // 3 tiles, the "?", the mute and the Rack.
+          if (buttons.length !== 6) out.push(`${buttons.length} buttons, not 6`);
           const d = document.documentElement;
           if (d.scrollHeight > innerHeight || d.scrollWidth > innerWidth) out.push(`scroll ${d.scrollWidth}x${d.scrollHeight}`);
           for (const el of [...parts, slot]) {
